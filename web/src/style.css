@@ -1,0 +1,2097 @@
+/* SPDX-License-Identifier: MIT */
+/* Copyright (c) 2026 Marsmensch <marsmensch+928334@users.noreply.github.com> */
+:root {
+  color-scheme: light;
+  /* 1985 8-Bit Home Console (GES-85), CRT & Walnut Living-Room Palette */
+  --wood-dark: #3a2112;
+  --wood-mid: #5b371e;
+  --wood-warm: #754829;
+  --wood-hi: #8c5a35;
+  --carpet: #4f4638;
+
+  --shell-light: #efeae0;
+  --shell-light-hi: #fffaf0;
+  --shell-light-lo: #d6cfc0;
+  --shell-mid: #8e94a4;
+  --shell-charcoal: #2a2d3a;
+  --shell-charcoal-dark: #1c1f29;
+  --shell-black: #101018;
+  --accent-red: #ff7300;
+  --accent-red-bright: #ff9a2e;
+  --accent-red-dark: #c44400;
+  --accent-gold: #ffd830;
+  --accent-green: #3ef0ff;
+  --paper: #fffaf0;
+  --paper-alt: #f3ede0;
+  --ink: #101018;
+  --ink-soft: #2e3240;
+  --ink-muted: #505666;
+
+  --font-display: "Helvetica Neue", "Arial", system-ui, -apple-system, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+  position: relative;
+  background-color: var(--wood-dark);
+  color: var(--ink);
+  font-family: var(--font-display);
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent-gold);
+  outline-offset: 2px;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   1985 WOOD-PANELED LIVING ROOM BACKDROP (EDITORIAL SVGS + STATIC CSS)
+   ═══════════════════════════════════════════════════════════════════════ */
+.room-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  display: grid;
+  grid-template-rows: 520px 15px 1fr 26px;
+  overflow: hidden;
+  contain: strict;
+}
+
+/* Upper 1980s Mid-Century Walnut Wood Paneling (fast 144px tiled strip, zero full-screen radial gradients!) */
+.room-wall {
+  position: relative;
+  background-color: #663d22;
+  background-image:
+    linear-gradient(
+      90deg,
+      #3f2312 0 2px,
+      #845332 2px 4px,
+      #6f4326 4px 46px,
+      #4a2a16 46px 48px,
+      #7c4c2c 48px 50px,
+      #6a3f23 50px 104px,
+      #442614 104px 106px,
+      #78492a 106px 144px
+    );
+  background-size: 144px 100%;
+}
+
+/* Editorial Wall Props (Cleanly Framed Flanking the 960px Centerpiece) */
+.prop-poster {
+  position: absolute;
+  top: 22px;
+  left: max(14px, calc(50% - 636px));
+  width: 132px;
+  height: auto;
+}
+
+.prop-lamp {
+  position: absolute;
+  bottom: -6px;
+  left: max(2px, calc(50% - 654px));
+  width: 138px;
+  height: auto;
+}
+
+.prop-shelf {
+  position: absolute;
+  top: 28px;
+  right: max(12px, calc(50% - 648px));
+  width: 178px;
+  height: auto;
+}
+
+/* Sculpted Horizontal Wooden Chair-Rail Molding */
+.room-chair-rail {
+  background: linear-gradient(
+    180deg,
+    #2e170b 0 2px,
+    #96643e 2px 5px,
+    #744828 5px 10px,
+    #4c2c16 10px 13px,
+    #211007 13px 15px
+  );
+  box-shadow: 0 5px 12px rgba(14, 7, 3, 0.48);
+  z-index: 1;
+}
+
+/* Mid-80s Walnut TV Credenza / Lowboard Surface (fast 35px tiled grain) */
+.room-credenza {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  background-color: #4b2b16;
+  background-image: linear-gradient(
+    180deg,
+    #5d371e 0 14px,
+    #533019 14px 16px,
+    #663d22 16px 32px,
+    #4a2a15 32px 35px
+  );
+  background-size: 100% 35px;
+}
+
+.credenza-top-lip {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 8px;
+  background: linear-gradient(180deg, #986740 0%, #6e4426 60%, #2c170b 100%);
+}
+
+/* Credenza Cabinet Doors at Bottom */
+.credenza-front-doors {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  padding: 12px 26px 10px;
+  height: 76px;
+  background: linear-gradient(180deg, #2a160b 0%, #3a2011 18%, #261309 100%);
+  border-top: 3px solid #180c06;
+}
+
+.credenza-door {
+  position: relative;
+  border: 2px solid #1a0d06;
+  background: linear-gradient(180deg, #4e2d18 0%, #3a2010 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 215, 158, 0.15);
+}
+
+.door-pull {
+  position: absolute;
+  top: 15px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 38px;
+  height: 5px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, #e3be6c 0%, #8e6924 100%);
+  border: 1px solid #1a0f06;
+}
+
+/* Left Credenza Prop: 3/4 Perspective Stack of 4 Grey Game Cartridges */
+.prop-cart-stack {
+  position: absolute;
+  top: 14px;
+  left: max(10px, calc(50% - 644px));
+  width: 162px;
+  height: auto;
+}
+
+/* Right Credenza Prop: Sculpted 1985 Gamepad + Draped Cord */
+.prop-gamepad {
+  position: absolute;
+  top: 8px;
+  right: max(6px, calc(50% - 650px));
+  width: 184px;
+  height: auto;
+}
+
+/* Cozy 1980s Woven Living-Room Carpet Edge */
+.room-carpet {
+  background-color: var(--carpet);
+  background-image:
+    repeating-linear-gradient(
+      90deg,
+      rgba(20, 15, 10, 0.22) 0 2px,
+      transparent 2px 6px
+    ),
+    repeating-linear-gradient(
+      0deg,
+      rgba(255, 240, 215, 0.08) 0 2px,
+      transparent 2px 5px
+    );
+  border-top: 2px solid #1e130b;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   FOREGROUND INTERACTIVE CENTERPIECE (CRT + GES-85 + BOOKLET)
+   ═══════════════════════════════════════════════════════════════════════ */
+.desk {
+  position: relative;
+  z-index: 1;
+  max-width: 960px;
+  margin: 0 auto;
+  min-height: 100svh;
+  padding: 20px 16px 32px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 15px;
+}
+
+/* ── 1985 Color CRT Monitor + Two-Tone Control Deck (GES-85) ──────────── */
+.console-rig {
+  display: flex;
+  flex-direction: column;
+  border: 2px solid var(--shell-black);
+  border-radius: 4px;
+  box-shadow:
+    6px 6px 0 var(--shell-black),
+    0 20px 36px rgba(16, 8, 3, 0.62);
+  overflow: hidden;
+  background: var(--shell-charcoal-dark);
+}
+
+/* Upper Unit: 1985 Color CRT Television Monitor */
+.crt-monitor {
+  background: linear-gradient(180deg, #36383e 0%, var(--shell-charcoal-dark) 16%, #1d1e22 100%);
+  padding: 10px 14px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border-bottom: 3px solid var(--shell-black);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+.crt-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 2px;
+}
+
+.crt-topbar-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.help-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  background: #2f3138;
+  color: #e8e8e2;
+  border: 1.5px solid #555863;
+  border-radius: 2px;
+  font-family: var(--font-mono);
+  font-size: 0.61rem;
+  font-weight: 900;
+  letter-spacing: 0.09em;
+  cursor: pointer;
+  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+
+.help-toggle-btn:hover {
+  background: #40434c;
+  border-color: var(--accent-gold);
+  color: #ffffff;
+}
+
+.help-toggle-btn[aria-pressed="true"] {
+  background: var(--accent-gold);
+  border-color: var(--shell-black);
+  color: var(--shell-black);
+}
+
+.help-q {
+  display: inline-grid;
+  place-items: center;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: var(--accent-red);
+  color: #ffffff;
+  font-size: 0.58rem;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.help-toggle-btn[aria-pressed="true"] .help-q {
+  background: var(--shell-black);
+  color: var(--accent-gold);
+}
+
+/* ── Context-Sensitive Service-Manual Help Mode (OFF by Default) ──────── */
+.help-banner {
+  display: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  padding: 8px 14px;
+  background: var(--paper);
+  color: var(--ink);
+  border: 2px solid var(--shell-black);
+  border-left: 6px solid var(--accent-red);
+  box-shadow: 4px 4px 0 var(--shell-black);
+  font-family: var(--font-mono);
+  font-size: 0.69rem;
+}
+
+body.help-mode .help-banner {
+  display: flex;
+}
+
+.help-banner-text {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.help-banner-tag {
+  background: var(--accent-red);
+  color: #ffffff;
+  font-size: 0.6rem;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  padding: 2px 6px;
+}
+
+.help-banner-close {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: var(--shell-black);
+  color: #f8f8f6;
+  border: 1.5px solid var(--shell-black);
+  padding: 4px 9px;
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+}
+
+.help-banner-close:hover {
+  background: var(--accent-red);
+}
+
+.help-callout {
+  display: none;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 7px 11px;
+  background: #fff9e6;
+  color: var(--ink);
+  border: 2px solid var(--shell-black);
+  border-left: 4px solid var(--accent-red);
+  box-shadow: 3px 3px 0 var(--shell-black);
+  font-family: var(--font-display);
+  font-size: 0.74rem;
+  line-height: 1.38;
+}
+
+body.help-mode .help-callout {
+  display: flex;
+}
+
+.help-callout-full {
+  flex-basis: 100%;
+  grid-column: 1 / -1;
+}
+
+.help-callout-inset {
+  margin: 8px 12px 10px;
+}
+
+.help-callout-booklet {
+  margin: 10px 14px 4px;
+}
+
+.help-pin {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--accent-red);
+  color: #ffffff;
+  border: 1.5px solid var(--shell-black);
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  font-weight: 900;
+  flex-shrink: 0;
+}
+
+body.help-mode .help-zone {
+  outline: 2px dashed rgba(240, 180, 0, 0.75);
+  outline-offset: -2px;
+}
+
+/* ── Minimal Classic PAUSED Veil on CRT Screen ────────────────────────── */
+.pause-veil {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  background: rgba(16, 17, 20, 0.56);
+  cursor: pointer;
+}
+
+.pause-veil[hidden] {
+  display: none;
+}
+
+.pause-pill {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 12px 24px;
+  background: var(--shell-black);
+  border: 2px solid var(--accent-gold);
+  box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.85);
+  font-family: var(--font-mono);
+  text-align: center;
+}
+
+.pause-title {
+  font-size: 1.25rem;
+  font-weight: 900;
+  letter-spacing: 0.18em;
+  color: var(--accent-gold);
+}
+
+.pause-sub {
+  font-size: 0.64rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #f4f4f0;
+}
+
+.crt-channel {
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.15em;
+  color: #aeb1b9;
+}
+
+/* Square Glowing Red POWER / ONNX LED */
+.power-module {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 3px 8px;
+  background: var(--shell-black);
+  border: 1px solid #4d5058;
+  border-radius: 2px;
+  font-family: var(--font-mono);
+  font-size: 0.61rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: #d8d8d4;
+}
+
+.power-led {
+  width: 9px;
+  height: 9px;
+  background: var(--accent-gold);
+  border: 1px solid #09090b;
+  box-shadow: 0 0 6px rgba(240, 180, 0, 0.75);
+  flex-shrink: 0;
+  transition: background-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.power-module.is-ready .power-led {
+  background: var(--accent-green);
+  box-shadow: 0 0 8px rgba(62, 240, 255, 0.92);
+}
+
+.power-module.is-ready .power-text {
+  color: #f8f8f6;
+}
+
+.power-module.is-fallback .power-led {
+  background: var(--accent-gold);
+}
+
+/* Recessed CRT Tube Bezel */
+.crt-bezel {
+  background: linear-gradient(180deg, #1b1c20 0%, #121316 100%);
+  border: 2px solid #0a0b0d;
+  border-radius: 5px;
+  padding: 7px;
+  box-shadow:
+    inset 0 3px 8px rgba(0, 0, 0, 0.92),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.08),
+    0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+.stage-wrap {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 960 / 448;
+  background: #0b0c10;
+  border: 2px solid #07080a;
+  border-radius: 3px;
+  overflow: hidden;
+  contain: layout paint;
+  transform: translateZ(0);
+}
+
+/* Zero transparent overlay over live #game-canvas so GPU composites directly at full refresh rate */
+.stage-wrap::after {
+  display: none;
+}
+
+#game-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.crt-chin {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 2px 0;
+}
+
+.crt-chin-label {
+  font-family: var(--font-mono);
+  font-size: 0.57rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: #848790;
+}
+
+.crt-model-badge {
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  font-weight: 900;
+  letter-spacing: 0.18em;
+  color: #c8cbd2;
+  padding: 1px 8px;
+  border: 1px solid #484a52;
+  background: #17181c;
+}
+
+.crt-vents {
+  display: flex;
+  gap: 3px;
+}
+
+.crt-vents span {
+  width: 3px;
+  height: 9px;
+  background: #101114;
+  box-shadow: 1px 0 0 rgba(255, 255, 255, 0.09);
+}
+
+/* ── 1985 Cartridge Run Report Overlay (Game Over) ────────────────────── */
+.overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  background: rgba(20, 21, 23, 0.82);
+  padding: 10px;
+  overflow-y: auto;
+}
+
+.overlay[hidden] {
+  display: none;
+}
+
+.slip-card {
+  width: min(100%, 490px);
+  background: var(--paper);
+  color: var(--ink);
+  border: 2px solid var(--shell-black);
+  border-radius: 2px;
+  box-shadow: 5px 5px 0 var(--shell-black);
+  overflow: hidden;
+}
+
+.slip-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  background: var(--shell-black);
+  color: #f8f8f6;
+  border-bottom: 3px solid var(--accent-red);
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+}
+
+.slip-header span:last-child {
+  color: var(--accent-gold);
+}
+
+.slip-body {
+  padding: 12px 16px 13px;
+  text-align: center;
+}
+
+.slip-body h2 {
+  margin: 0 0 5px;
+  font-family: var(--font-mono);
+  font-size: 1.32rem;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  color: var(--accent-red);
+}
+
+.slip-body p {
+  margin: 0 0 10px;
+  color: var(--ink-soft);
+  font-size: 0.79rem;
+  line-height: 1.4;
+}
+
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border: 1.5px solid var(--shell-black);
+  background: var(--paper-alt);
+  margin-bottom: 11px;
+}
+
+.stat-box {
+  padding: 6px 8px;
+  border-right: 1px solid rgba(20, 21, 23, 0.24);
+}
+
+.stat-box:last-child {
+  border-right: 0;
+}
+
+.stat-box .label {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 0.55rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: var(--ink-muted);
+  margin-bottom: 2px;
+}
+
+.stat-box .value {
+  display: block;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.83rem;
+  font-weight: 900;
+  color: var(--ink);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.cta {
+  background: var(--accent-red);
+  color: #ffffff;
+  border: 2px solid var(--shell-black);
+  border-radius: 2px;
+  padding: 7px 15px;
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  box-shadow: 0 3px 0 var(--shell-black);
+  transition: transform 0.08s ease, box-shadow 0.08s ease, background-color 0.12s ease;
+}
+
+.cta:hover {
+  background: var(--accent-red-bright);
+}
+
+.cta:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--shell-black);
+}
+
+.btn-secondary {
+  background: var(--shell-light);
+  color: var(--ink);
+  border: 2px solid var(--shell-black);
+  border-radius: 2px;
+  padding: 7px 12px;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  box-shadow: 0 3px 0 var(--shell-black);
+  transition: transform 0.08s ease, box-shadow 0.08s ease, background-color 0.12s ease;
+}
+
+.btn-secondary:hover {
+  background: var(--shell-light-hi);
+}
+
+.btn-secondary:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--shell-black);
+}
+
+.hint {
+  margin: 9px 0 0 !important;
+  font-family: var(--font-mono);
+  font-size: 0.65rem !important;
+  color: var(--ink-muted) !important;
+}
+
+/* ── Lower Unit: Two-Tone 1985 Control Deck (GES-85) ──────────────────── */
+.control-deck {
+  display: flex;
+  flex-direction: column;
+  background: var(--shell-light);
+}
+
+/* Signature Horizontal Matte-Black Ribbed Vent Stripe & Cartridge Door Lip */
+.deck-rib-band {
+  display: grid;
+  grid-template-columns: 24% 1fr;
+  height: 13px;
+  background: var(--shell-black);
+  border-bottom: 2px solid var(--shell-black);
+}
+
+.deck-cart-lip {
+  background: linear-gradient(180deg, var(--shell-light-hi) 0%, var(--shell-light-lo) 100%);
+  border-right: 3px solid var(--shell-black);
+  display: grid;
+  place-items: center;
+}
+
+.cart-notch {
+  width: 46px;
+  height: 4px;
+  border-radius: 1px;
+  background: #a5a6aa;
+  box-shadow: inset 0 1px 1px rgba(20, 21, 23, 0.45);
+}
+
+.deck-rib-fins {
+  background: repeating-linear-gradient(
+    90deg,
+    #141517 0 6px,
+    #2f3137 6px 8px
+  );
+}
+
+/* Light-Grey Upper Faceplate */
+.deck-faceplate {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+  padding: 12px 16px;
+  background: linear-gradient(180deg, var(--shell-light-hi) 0%, var(--shell-light) 32%, #d8d8d2 100%);
+  border-bottom: 2px solid var(--shell-black);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92);
+}
+
+.brand-lockup {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+
+.brand-emblem {
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  background: var(--shell-black);
+  border: 2px solid var(--shell-black);
+  border-radius: 2px;
+  box-shadow: 2px 2px 0 var(--accent-red);
+  flex-shrink: 0;
+}
+
+.brand-logo {
+  display: block;
+  width: 28px;
+  height: 28px;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.brand-type {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.brand-title-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 9px;
+}
+
+.brand-type h1 {
+  margin: 0;
+  font-size: 1.18rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: var(--accent-red);
+  line-height: 1.05;
+}
+
+.brand-sub {
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  font-weight: 900;
+  letter-spacing: 0.11em;
+  color: var(--shell-charcoal);
+}
+
+.play-hint {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #44464c;
+}
+
+/* 1985 Controller-Inspired Recessed Tactile Pod */
+.controls-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 7px;
+  background:
+    repeating-linear-gradient(
+      to bottom,
+      #2b2c31 0 6px,
+      #34363c 6px 8px
+    );
+  border: 2px solid var(--shell-black);
+  border-radius: 3px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+.ctrl-pills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.ctrl-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: #484a52;
+  color: #f4f4f0;
+  border: 2px solid var(--shell-black);
+  border-radius: 999px;
+  padding: 5px 10px;
+  font-family: var(--font-mono);
+  font-size: 0.67rem;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.18),
+    0 3px 0 #09090b;
+  transition: transform 0.08s ease, box-shadow 0.08s ease, background-color 0.12s ease;
+}
+
+.ctrl-pill:hover {
+  background: #5a5d66;
+}
+
+.ctrl-pill:active {
+  transform: translateY(2px);
+  box-shadow:
+    inset 0 1px 2px rgba(0, 0, 0, 0.35),
+    0 1px 0 #09090b;
+}
+
+.btn-led {
+  width: 6px;
+  height: 6px;
+  background: #8f929b;
+  border: 1px solid var(--shell-black);
+  flex-shrink: 0;
+}
+
+.ctrl-pill.active {
+  background: var(--accent-red);
+  color: #ffffff;
+}
+
+.ctrl-pill.active .btn-led {
+  background: var(--accent-gold);
+}
+
+.ctrl-pill:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.ctrl-pill:disabled:hover {
+  background: #484a52;
+}
+
+#btn-pause.active {
+  background: var(--accent-gold);
+  color: var(--shell-black);
+}
+
+#btn-pause.active .btn-led {
+  background: var(--accent-red);
+}
+
+#btn-hud.active {
+  background: var(--shell-black);
+  color: #f8f8f6;
+}
+
+#btn-hud.active .btn-led {
+  background: var(--accent-red-bright);
+}
+
+#btn-mute .btn-led {
+  background: var(--accent-green);
+}
+
+#btn-mute.active {
+  background: var(--accent-gold);
+  color: var(--shell-black);
+}
+
+#btn-mute.active .btn-led {
+  background: var(--shell-black);
+}
+
+/* Iconic Round Red Action Button inside Light-Grey Square Well */
+.ctrl-action-well {
+  padding: 2px;
+  background: var(--shell-light);
+  border: 1.5px solid var(--shell-black);
+  border-radius: 3px;
+  box-shadow: inset 0 1px 0 #ffffff;
+}
+
+.ctrl-round-red {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: radial-gradient(circle at 35% 28%, #ffaa33 0%, var(--accent-red) 55%, var(--accent-red-dark) 100%);
+  color: #ffffff;
+  border: 2px solid var(--shell-black);
+  border-radius: 999px;
+  padding: 4px 11px;
+  font-family: var(--font-mono);
+  font-size: 0.67rem;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.32),
+    0 2px 0 var(--shell-black);
+  transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.12s ease;
+}
+
+.ctrl-round-red:hover {
+  filter: brightness(1.08);
+}
+
+.ctrl-round-red:active {
+  transform: translateY(2px);
+  box-shadow: 0 0 0 var(--shell-black);
+}
+
+kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 16px;
+  background: rgba(20, 21, 23, 0.25);
+  color: inherit;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 2px;
+  padding: 0 4px;
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  font-weight: 800;
+  line-height: 1.35;
+}
+
+#btn-pause.active kbd,
+#btn-mute.active kbd,
+.help-banner kbd,
+.play-hint kbd,
+.hint kbd {
+  background: var(--paper);
+  color: var(--shell-black);
+  border: 1px solid rgba(20, 21, 23, 0.6);
+  box-shadow: 0 1px 0 rgba(20, 21, 23, 0.45);
+}
+
+/* ── Real-Time Live AI Level Forge (Sneak-Peek Scope inside Deck) ─────── */
+.deck-live-forge {
+  display: grid;
+  grid-template-columns: 236px minmax(0, 1fr);
+  gap: 15px;
+  align-items: center;
+  padding: 11px 16px;
+  background: linear-gradient(180deg, #25272c 0%, #1e2024 100%);
+  border-bottom: 2px solid #141517;
+  color: #f0f0ec;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.forge-scope-frame {
+  background: #0c0e12;
+  border: 2px solid #101114;
+  border-radius: 4px;
+  padding: 4px;
+  box-shadow:
+    inset 0 2px 6px rgba(0, 0, 0, 0.85),
+    0 1px 0 rgba(255, 255, 255, 0.1);
+}
+
+#ai-sneak-canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 170 / 82;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.forge-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.forge-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  font-weight: 900;
+  letter-spacing: 0.11em;
+  color: var(--accent-gold);
+}
+
+.forge-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent-green);
+  box-shadow: 0 0 7px rgba(62, 240, 255, 0.9);
+}
+
+.forge-desc {
+  margin: 0;
+  font-size: 0.78rem;
+  line-height: 1.4;
+  color: #e4e7f0;
+}
+
+.forge-desc strong {
+  color: var(--paper);
+}
+
+.forge-status {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--accent-green);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 680px) {
+  .deck-live-forge {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+}
+
+/* ── Always-Visible Minimal Model Spec Bar (Dark-Charcoal Lower Base) ─── */
+.deck-spec-wrap {
+  background: var(--shell-charcoal);
+}
+
+.deck-spec-bar {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  background: var(--shell-charcoal);
+  color: #f0f0ec;
+}
+
+.deck-spec-item {
+  padding: 8px 13px;
+  border-right: 1px solid rgba(255, 255, 255, 0.12);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.deck-spec-item:last-child {
+  border-right: 0;
+}
+
+.deck-spec-k {
+  font-family: var(--font-mono);
+  font-size: 0.55rem;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  color: #ff9073;
+}
+
+.deck-spec-v {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #f5f5f1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ── 1985 Gamepad Touch Bar (Mobile / Coarse Pointer) ─────────────────── */
+.touch-bar {
+  display: none;
+  justify-content: space-between;
+  align-items: center;
+  gap: clamp(6px, 2.5vw, 12px);
+  padding: 4px 2px;
+  max-width: 100%;
+}
+
+.touch-group {
+  display: flex;
+  gap: clamp(6px, 2vw, 10px);
+  min-width: 0;
+}
+
+.touch-btn {
+  min-width: clamp(54px, 18vw, 74px);
+  min-height: 50px;
+  border-radius: 3px;
+  border: 2px solid var(--shell-black);
+  background: #242529;
+  color: #f8f8f6;
+  font-family: var(--font-mono);
+  font-size: 1.1rem;
+  font-weight: 900;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  box-shadow: 0 4px 0 var(--shell-black);
+}
+
+.touch-btn:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 var(--shell-black);
+}
+
+.touch-action-well {
+  display: flex;
+  gap: clamp(5px, 1.8vw, 8px);
+  padding: 4px;
+  background: var(--shell-light);
+  border: 2px solid var(--shell-black);
+  border-radius: 6px;
+  min-width: 0;
+}
+
+.touch-btn.sprint {
+  min-width: clamp(68px, 21vw, 94px);
+  border-radius: 999px;
+  background: linear-gradient(180deg, #4b4e57 0%, #2a2c32 100%);
+  color: #f8f8f6;
+  font-size: 0.78rem;
+  letter-spacing: 0.05em;
+}
+
+.touch-btn.jump {
+  min-width: clamp(80px, 24vw, 108px);
+  border-radius: 999px;
+  background: radial-gradient(circle at 35% 28%, #ffaa33 0%, var(--accent-red) 55%, var(--accent-red-dark) 100%);
+  color: #ffffff;
+  font-size: 0.85rem;
+  letter-spacing: 0.06em;
+}
+
+@media (pointer: coarse) {
+  .touch-bar {
+    display: flex;
+  }
+  .play-hint {
+    display: none;
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   1985 PRINTED INSTRUCTION BOOKLET DOCK (PROGRESSIVE DISCLOSURE)
+   ═══════════════════════════════════════════════════════════════════════ */
+.booklet-dock {
+  background: var(--paper);
+  border: 2px solid var(--shell-black);
+  border-radius: 2px;
+  box-shadow:
+    4px 4px 0 var(--shell-black),
+    0 12px 24px rgba(15, 7, 3, 0.5);
+  overflow: hidden;
+}
+
+.dock-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  padding: 8px 14px;
+  background: var(--shell-black);
+  color: #f4f4f0;
+  border-bottom: 3px solid var(--accent-red);
+  font-family: var(--font-mono);
+  font-size: 0.69rem;
+}
+
+.dock-teaser {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.dock-tag {
+  background: var(--accent-red);
+  color: #ffffff;
+  font-size: 0.61rem;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  padding: 2px 6px;
+}
+
+.dock-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.dock-links a {
+  color: var(--accent-gold);
+  text-decoration: none;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  border-bottom: 1px solid rgba(240, 180, 0, 0.45);
+}
+
+.dock-links a:hover {
+  color: #ffffff;
+  border-bottom-color: #ffffff;
+}
+
+.dock-drawer {
+  border-top: 1.5px solid var(--shell-black);
+  background: var(--paper);
+}
+
+.dock-drawer:first-of-type {
+  border-top: 0;
+}
+
+.dock-drawer summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 14px;
+  padding: 10px 14px;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+  font-family: var(--font-mono);
+  transition: background-color 0.12s ease;
+}
+
+.dock-drawer summary:hover {
+  background: var(--paper-alt);
+}
+
+.dock-drawer summary::-webkit-details-marker {
+  display: none;
+}
+
+.drawer-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.72rem;
+  font-weight: 900;
+  letter-spacing: 0.09em;
+  color: var(--ink);
+}
+
+.drawer-pip {
+  width: 8px;
+  height: 8px;
+  border: 1.5px solid var(--shell-black);
+  flex-shrink: 0;
+}
+
+.pip-red {
+  background: var(--accent-red);
+}
+
+.pip-black {
+  background: var(--shell-black);
+}
+
+.drawer-meta {
+  flex: 1;
+  text-align: right;
+  font-size: 0.66rem;
+  color: var(--ink-muted);
+}
+
+.dock-drawer summary::after {
+  content: "[ + ]";
+  font-size: 0.72rem;
+  font-weight: 900;
+  color: var(--accent-red);
+  margin-left: 6px;
+}
+
+.dock-drawer[open] summary {
+  background: var(--paper-alt);
+  border-bottom: 1.5px solid var(--shell-black);
+}
+
+.dock-drawer[open] summary::after {
+  content: "[ − ]";
+  color: var(--shell-black);
+}
+
+/* ── Live Telemetry Drawer (1985 Devkit CRT Monitor Bar) ──────────────── */
+.drawer-body-tele {
+  padding: 10px 14px;
+  background: #242529;
+}
+
+.telemetry-strip {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  background: var(--shell-black);
+  border: 2px solid #09090b;
+  border-top: 2px solid var(--accent-red);
+}
+
+.tele-cell {
+  padding: 8px 10px;
+  border-right: 1px solid rgba(255, 255, 255, 0.12);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.tele-cell:last-child {
+  border-right: 0;
+}
+
+.tele-label {
+  font-family: var(--font-mono);
+  font-size: 0.55rem;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  color: var(--accent-gold);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tele-value {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: #f8f8f6;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ── Unfolded 1985 Instruction Booklet (Model Card) ───────────────────── */
+.manual-sheet {
+  display: flex;
+  flex-direction: column;
+  background: var(--paper);
+}
+
+.manual-masthead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding: 13px 16px;
+  border-bottom: 2px solid var(--shell-black);
+  border-left: 6px solid var(--accent-red);
+}
+
+.manual-kicker {
+  margin: 0 0 2px;
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  color: var(--accent-red);
+}
+
+.manual-masthead h2 {
+  margin: 0;
+  font-size: 1.2rem;
+  font-weight: 900;
+  letter-spacing: -0.01em;
+}
+
+.manual-masthead h2 code {
+  font-family: var(--font-mono);
+  font-size: 0.8em;
+  font-weight: 800;
+  background: var(--shell-black);
+  color: var(--accent-gold);
+  padding: 2px 6px;
+  vertical-align: middle;
+}
+
+/* Original Gold & Black 1985 Playability Seal Stamp */
+.playability-seal {
+  display: inline-flex;
+  padding: 2px;
+  background: var(--accent-gold);
+  border: 2px solid var(--shell-black);
+  border-radius: 999px;
+  box-shadow: 2px 2px 0 var(--shell-black);
+}
+
+.seal-ring {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 5px 15px;
+  background: var(--shell-black);
+  color: var(--accent-gold);
+  border: 1.5px dashed var(--accent-gold);
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  text-align: center;
+  line-height: 1.15;
+}
+
+.seal-top {
+  font-size: 0.5rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: #f8f8f6;
+}
+
+.seal-main {
+  font-size: 0.72rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+}
+
+.seal-sub {
+  font-size: 0.5rem;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  color: #ff8c6b;
+}
+
+/* ── Razor-Clean 3-Tab Technical Manual Switcher & Source Backlinks ───── */
+.manual-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  background: var(--shell-black);
+  border-bottom: 2px solid var(--shell-black);
+  gap: 2px;
+}
+
+.manual-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 9px 12px;
+  background: var(--paper-alt);
+  color: var(--ink-soft);
+  border: 0;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.manual-tab:hover {
+  background: #ffffff;
+  color: var(--ink);
+}
+
+.manual-tab.is-active {
+  background: var(--accent-red);
+  color: #ffffff;
+}
+
+.tab-idx {
+  display: inline-block;
+  padding: 1px 4px;
+  background: rgba(20, 21, 23, 0.14);
+  font-size: 0.62rem;
+}
+
+.manual-tab.is-active .tab-idx {
+  background: var(--shell-black);
+  color: var(--accent-gold);
+}
+
+.tab-panel[hidden] {
+  display: none;
+}
+
+.env-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 9px 16px;
+  background: var(--paper-alt);
+  border-bottom: 1.5px solid var(--shell-black);
+  font-family: var(--font-mono);
+  font-size: 0.69rem;
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+
+.env-tag {
+  background: var(--shell-black);
+  color: var(--accent-gold);
+  font-size: 0.6rem;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  padding: 2px 6px;
+}
+
+.source-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  padding: 10px 16px;
+  background: var(--paper-alt);
+}
+
+.source-bar-label {
+  font-family: var(--font-mono);
+  font-size: 0.61rem;
+  font-weight: 900;
+  letter-spacing: 0.11em;
+  color: var(--accent-red);
+  margin-right: 4px;
+}
+
+.source-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  background: var(--paper);
+  color: var(--ink);
+  text-decoration: none;
+  border: 1.5px solid var(--shell-black);
+  font-family: var(--font-mono);
+  font-size: 0.67rem;
+  font-weight: 800;
+  box-shadow: 2px 2px 0 var(--shell-black);
+  transition: transform 0.08s ease, box-shadow 0.08s ease, background-color 0.12s ease, color 0.12s ease;
+}
+
+.source-chip code {
+  font-family: inherit;
+  font-weight: inherit;
+}
+
+.source-chip:hover {
+  background: var(--accent-red);
+  color: #ffffff;
+  transform: translate(-1px, -1px);
+  box-shadow: 3px 3px 0 var(--shell-black);
+}
+
+.source-chip:active {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0 var(--shell-black);
+}
+
+.arch-figure {
+  margin: 0;
+  padding: 12px 14px;
+  border-bottom: 1.5px solid var(--shell-black);
+  background: var(--paper);
+}
+
+.arch-img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1.5px solid var(--shell-black);
+}
+
+.spec-ledger {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-bottom: 1.5px solid var(--shell-black);
+  background: var(--paper-alt);
+}
+
+.spec-cell {
+  padding: 11px 15px;
+  border-right: 1.5px solid var(--shell-black);
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.spec-cell:last-child {
+  border-right: 0;
+}
+
+.spec-highlight {
+  background: #fde8e2;
+}
+
+.spec-val {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 1.3rem;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+
+.spec-highlight .spec-val {
+  color: var(--accent-red);
+}
+
+.spec-key {
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ink);
+}
+
+.spec-sub {
+  font-size: 0.7rem;
+  color: var(--ink-muted);
+}
+
+.manual-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border-bottom: 1.5px solid var(--shell-black);
+}
+
+.manual-section {
+  padding: 13px 16px;
+  border-right: 1.5px solid var(--shell-black);
+  border-bottom: 1.5px solid var(--shell-black);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.manual-section:nth-child(2n) {
+  border-right: 0;
+}
+
+.manual-section:nth-last-child(-n + 2) {
+  border-bottom: 0;
+}
+
+.manual-section h3 {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  padding-bottom: 6px;
+  border-bottom: 1.5px solid var(--shell-black);
+}
+
+.sec-num {
+  padding: 1px 5px;
+  background: var(--accent-red);
+  color: #ffffff;
+  font-size: 0.66rem;
+}
+
+.spec-dl {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.spec-dl > div {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  gap: 8px;
+  align-items: baseline;
+}
+
+.spec-dl dt {
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--accent-red);
+}
+
+.spec-dl dd {
+  margin: 0;
+  font-size: 0.78rem;
+  line-height: 1.44;
+  color: var(--ink-soft);
+}
+
+.spec-dl code,
+.marathon-title code,
+.spec-table code {
+  font-family: var(--font-mono);
+  font-size: 0.86em;
+  font-weight: 700;
+  background: var(--paper-alt);
+  color: var(--ink);
+  border: 1px solid rgba(20, 21, 23, 0.28);
+  padding: 0 4px;
+  border-radius: 2px;
+}
+
+.tile-vocab {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.tile-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  font-weight: 700;
+  color: var(--ink);
+  background: var(--paper-alt);
+  border: 1px solid var(--shell-black);
+  padding: 1px 5px;
+}
+
+.tile-chip code {
+  font-weight: 900;
+  color: var(--accent-red);
+}
+
+.marathon-band {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  padding: 10px 16px;
+  background: var(--paper-alt);
+  border-bottom: 1.5px solid var(--shell-black);
+  border-left: 6px solid var(--accent-gold);
+}
+
+.marathon-title {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+
+.marathon-tag {
+  background: var(--shell-black);
+  color: var(--accent-gold);
+  font-size: 0.6rem;
+  padding: 2px 6px;
+  letter-spacing: 0.08em;
+}
+
+.marathon-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  font-size: 0.75rem;
+  color: var(--ink-soft);
+}
+
+.marathon-stats strong {
+  font-family: var(--font-mono);
+  font-weight: 900;
+  color: var(--ink);
+}
+
+.table-wrap {
+  overflow-x: auto;
+  border-bottom: 1.5px solid var(--shell-black);
+}
+
+.spec-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.68rem;
+}
+
+.spec-table th,
+.spec-table td {
+  text-align: left;
+  padding: 6px 9px;
+  border-bottom: 1px solid rgba(20, 21, 23, 0.18);
+  white-space: nowrap;
+}
+
+.spec-table th {
+  font-size: 0.63rem;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--ink-muted);
+  background: var(--paper-alt);
+  border-bottom: 1.5px solid var(--shell-black);
+}
+
+.spec-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.spec-table tr.is-active-model td {
+  background: #fde8e2;
+  color: var(--ink);
+}
+
+.live-stamp {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 1px 5px;
+  background: var(--accent-red);
+  color: #ffffff;
+  font-size: 0.58rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   RESPONSIVE BREAKPOINTS
+   ═══════════════════════════════════════════════════════════════════════ */
+@media (max-width: 1240px) {
+  .prop-poster,
+  .prop-lamp,
+  .prop-shelf,
+  .prop-cart-stack,
+  .prop-gamepad {
+    opacity: 0.42;
+  }
+}
+
+@media (max-width: 1140px) {
+  .prop-poster,
+  .prop-lamp,
+  .prop-shelf,
+  .prop-cart-stack,
+  .prop-gamepad {
+    display: none;
+  }
+}
+
+@media (max-width: 860px) {
+  .deck-spec-bar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .deck-spec-item {
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  }
+  .deck-spec-item:nth-child(2n) {
+    border-right: 0;
+  }
+  .deck-spec-item:nth-last-child(-n + 2) {
+    border-bottom: 0;
+  }
+  .telemetry-strip {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .tele-cell {
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  }
+  .tele-cell:nth-child(3n) {
+    border-right: 0;
+  }
+  .tele-cell:nth-last-child(-n + 3) {
+    border-bottom: 0;
+  }
+  .arch-figure {
+  margin: 0;
+  padding: 12px 14px;
+  border-bottom: 1.5px solid var(--shell-black);
+  background: var(--paper);
+}
+
+.arch-img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1.5px solid var(--shell-black);
+}
+
+.spec-ledger {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .spec-cell {
+    border-bottom: 1.5px solid var(--shell-black);
+  }
+  .spec-cell:nth-child(2n) {
+    border-right: 0;
+  }
+  .spec-cell:nth-last-child(-n + 2) {
+    border-bottom: 0;
+  }
+  .manual-grid {
+    grid-template-columns: 1fr;
+  }
+  .manual-section {
+    border-right: 0;
+    border-bottom: 1.5px solid var(--shell-black);
+  }
+  .manual-section:last-child {
+    border-bottom: 0;
+  }
+  .drawer-meta {
+    display: none;
+  }
+}
+
+@media (max-width: 680px) {
+  .manual-tabs {
+    grid-template-columns: 1fr;
+  }
+  .desk {
+    justify-content: flex-start;
+    padding: 12px 10px 26px;
+    gap: 12px;
+  }
+  .console-rig {
+    box-shadow:
+      4px 4px 0 var(--shell-black),
+      0 14px 24px rgba(16, 8, 3, 0.55);
+  }
+  .crt-monitor {
+    padding: 8px 9px 7px;
+  }
+  .deck-faceplate {
+    padding: 10px 12px;
+  }
+  .stats-grid {
+    grid-template-columns: 1fr;
+  }
+  .stat-box {
+    border-right: 0;
+    border-bottom: 1px solid rgba(20, 21, 23, 0.22);
+  }
+  .stat-box:last-child {
+    border-bottom: 0;
+  }
+}
+
+@media (max-width: 520px) {
+  .deck-spec-bar {
+    grid-template-columns: 1fr;
+  }
+  .deck-spec-item {
+    border-right: 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  }
+  .deck-spec-item:last-child {
+    border-bottom: 0;
+  }
+  .telemetry-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .tele-cell:nth-child(3n) {
+    border-right: 1px solid rgba(255, 255, 255, 0.12);
+  }
+  .tele-cell:nth-child(2n) {
+    border-right: 0;
+  }
+  .tele-cell:nth-last-child(-n + 3) {
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  }
+  .tele-cell:nth-last-child(-n + 2) {
+    border-bottom: 0;
+  }
+  .crt-model-badge {
+    display: none;
+  }
+  .spec-dl > div {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}

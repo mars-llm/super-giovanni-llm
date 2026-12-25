@@ -1,0 +1,1446 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GES-85 // 1985 &amp; 1986 NES 6502 ROM Launcher</title>
+  <link rel="icon" type="image/svg+xml" href="../../logo.svg" />
+  <style>
+    :root {
+      --bg: #101018;
+      --paper: #fffaf0;
+      --paper-alt: #f3ede0;
+      --ink: #101018;
+      --ink-soft: #484d5e;
+      --nes-red: #ff7300;
+      --gio-orange: #ff7300;
+      --gold: #ffd830;
+      --good: #3ef0ff;
+      --good-ink: #008ca3;
+      --danger: #d9381e;
+      --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: radial-gradient(circle at 50% 0%, #262932 0%, #14161a 72%);
+      color: var(--paper);
+      font-family: var(--sans);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 10px 14px 20px;
+    }
+    body.is-embed {
+      padding: 0;
+      min-height: auto;
+      background: #14161a;
+    }
+    body.is-embed .shell {
+      max-width: 100%;
+      border: 0;
+      box-shadow: none;
+    }
+    .inline-panel { display: none; }
+    .shell {
+      width: 100%;
+      max-width: 980px;
+      background: var(--paper);
+      color: var(--ink);
+      border: 3px solid var(--ink);
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55), 8px 8px 0 #090a0c;
+      overflow: hidden;
+    }
+    .masthead {
+      background: var(--ink);
+      color: #f8f8f6;
+      border-bottom: 4px solid var(--nes-red);
+      padding: 10px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .brand {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .brand-tag {
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      color: var(--gold);
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 18px;
+      letter-spacing: 0.02em;
+      font-family: var(--mono);
+    }
+    .rom-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .rom-btn {
+      appearance: none;
+      border: 2px solid #484c56;
+      background: #23262e;
+      color: #e4e7ee;
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 7px 11px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      transition: transform 0.08s ease, background 0.12s ease, border-color 0.12s ease;
+    }
+    .rom-btn:hover { background: #2f333e; border-color: var(--gold); }
+    .rom-btn.active {
+      background: var(--nes-red);
+      border-color: var(--gold);
+      color: #ffffff;
+      box-shadow: 0 0 0 1px rgba(248, 184, 0, 0.35);
+    }
+    .rom-btn .slot-k {
+      background: rgba(0, 0, 0, 0.35);
+      color: var(--gold);
+      padding: 1px 5px;
+      font-size: 10px;
+    }
+    .file-label {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      border: 2px dashed #555a66;
+      background: #1b1e24;
+      color: #cfd4df;
+      font-family: var(--mono);
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 7px 10px;
+      cursor: pointer;
+    }
+    .file-label:hover { border-color: var(--gold); color: #ffffff; }
+    .file-label:focus-within,
+    button:focus-visible,
+    a:focus-visible,
+    .screen-frame:focus-visible {
+      outline: 2.5px solid var(--gold);
+      outline-offset: 2px;
+    }
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    .workspace {
+      display: grid;
+      grid-template-columns: minmax(0, 468px) minmax(280px, 1fr);
+      gap: 14px;
+      padding: 14px;
+      align-items: start;
+    }
+    @media (max-width: 780px) {
+      .workspace { grid-template-columns: 1fr; }
+    }
+
+    /* Left CRT Console Panel */
+    .crt-unit {
+      background: #24262c;
+      border: 3px solid var(--ink);
+      padding: 12px;
+      box-shadow: 4px 4px 0 var(--ink);
+    }
+    .crt-strip {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 700;
+      color: #d6dae3;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .led-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 8px;
+      background: #15171b;
+      border: 1px solid #3c404b;
+      color: #f4f4f0;
+    }
+    .led {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--good);
+      box-shadow: 0 0 8px var(--good);
+    }
+    .led.forging { background: var(--gio-orange); box-shadow: 0 0 8px var(--gio-orange); }
+    .led.paused { background: var(--gold); box-shadow: 0 0 8px var(--gold); }
+    .led.gameover { background: var(--danger); box-shadow: 0 0 8px var(--danger); }
+
+    .screen-frame {
+      position: relative;
+      background: #000000;
+      border: 4px solid #0d0e11;
+      aspect-ratio: 256 / 240;
+      width: 100%;
+      overflow: hidden;
+      cursor: pointer;
+    }
+    .screen-frame.drag-over { outline: 3px dashed var(--gold); outline-offset: -5px; }
+    #nes-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+    .scanlines {
+      pointer-events: none;
+      position: absolute;
+      inset: 0;
+      background: repeating-linear-gradient(
+        to bottom,
+        rgba(0, 0, 0, 0) 0px,
+        rgba(0, 0, 0, 0) 2px,
+        rgba(0, 0, 0, 0.22) 2px,
+        rgba(0, 0, 0, 0.22) 4px
+      );
+      opacity: 0;
+      transition: opacity 0.15s ease;
+    }
+    .screen-frame.crt-on .scanlines { opacity: 1; }
+
+    .forge-meter {
+      margin-top: 8px;
+      background: #14161a;
+      border: 1.5px solid #3c404b;
+      padding: 6px 9px;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: #dce0e8;
+    }
+    .forge-meter-top {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 5px;
+    }
+    .forge-bar-track {
+      height: 6px;
+      background: #2b2f38;
+      overflow: hidden;
+    }
+    .forge-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--gio-orange), var(--gold));
+      transition: width 40ms linear;
+    }
+    .forge-bar-fill.ready { background: linear-gradient(90deg, #00b8d4, #3ef0ff); }
+    .forge-bar-fill.gameover { background: var(--danger); }
+
+    .deck-controls {
+      margin-top: 10px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .ctrl-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .deck-btn {
+      appearance: none;
+      border: 2px solid #0e0f12;
+      background: #ecece5;
+      color: var(--ink);
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 6px 9px;
+      cursor: pointer;
+      box-shadow: 0 2px 0 #0e0f12;
+    }
+    .deck-btn:hover { background: #ffffff; }
+    .deck-btn:active { transform: translateY(1px); box-shadow: 0 1px 0 #0e0f12; }
+    .deck-btn.is-on { background: var(--gold); }
+    .deck-btn.danger { background: var(--nes-red); color: #ffffff; }
+
+    /* Interactive On-Screen NES Pad */
+    .nes-pad {
+      margin-top: 10px;
+      background: #d8d8d0;
+      border: 2px solid #0e0f12;
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      user-select: none;
+      touch-action: none;
+    }
+    .dpad {
+      display: grid;
+      grid-template-columns: repeat(3, 30px);
+      grid-template-rows: repeat(3, 28px);
+      gap: 2px;
+    }
+    .pad-key {
+      appearance: none;
+      border: 2px solid #141517;
+      background: #2b2e35;
+      color: #f6f6f2;
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+    }
+    .pad-key.pressed { background: var(--gio-orange); color: #141517; }
+    .pad-mid { display: flex; gap: 6px; }
+    .pad-mid .pad-key { padding: 6px 9px; border-radius: 999px; font-size: 10px; }
+    .pad-ab { display: flex; gap: 8px; }
+    .pad-ab .pad-key {
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      background: var(--nes-red);
+      color: #ffffff;
+      font-size: 13px;
+    }
+    .pad-ab .pad-key.pressed { background: var(--gold); color: var(--ink); }
+
+    /* Right Telemetry & Controls Column */
+    .side-col {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .card {
+      background: #ffffff;
+      border: 2px solid var(--ink);
+      box-shadow: 4px 4px 0 var(--ink);
+    }
+    .card-hdr {
+      background: var(--ink);
+      color: var(--gold);
+      font-family: var(--mono);
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 7px 11px;
+      letter-spacing: 0.05em;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .card-body { padding: 11px 12px; }
+
+    .keymap-grid {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 6px 10px;
+      font-size: 12.5px;
+      align-items: center;
+    }
+    kbd {
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 700;
+      background: var(--paper-alt);
+      border: 1.5px solid var(--ink);
+      box-shadow: 0 1.5px 0 var(--ink);
+      padding: 1px 5px;
+      border-radius: 3px;
+      color: var(--ink);
+      white-space: nowrap;
+    }
+    .tele-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 7px;
+      font-family: var(--mono);
+    }
+    .tele-box {
+      background: var(--paper);
+      border: 1px solid #cfcbc0;
+      padding: 6px 8px;
+    }
+    .tele-k {
+      display: block;
+      font-size: 9.5px;
+      color: var(--ink-soft);
+      font-weight: 700;
+      letter-spacing: 0.04em;
+    }
+    .tele-v {
+      display: block;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--ink);
+      margin-top: 2px;
+      word-break: break-all;
+    }
+    .tele-v.ok { color: var(--good-ink); }
+    .tele-v.hot { color: var(--nes-red); }
+    .z-box {
+      margin-top: 8px;
+      background: #101018;
+      color: #3ef0ff;
+      font-family: var(--mono);
+      font-size: 11px;
+      padding: 7px 9px;
+      border: 1.5px solid var(--ink);
+      letter-spacing: 0.04em;
+    }
+    .dl-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .dl-link {
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 700;
+      text-decoration: none;
+      color: var(--ink);
+      background: var(--paper-alt);
+      border: 1.5px solid var(--ink);
+      padding: 5px 8px;
+      box-shadow: 2px 2px 0 var(--ink);
+    }
+    .dl-link:hover { background: #fff6dc; }
+    .note-line {
+      margin: 8px 0 0;
+      font-size: 11.5px;
+      color: var(--ink-soft);
+      line-height: 1.45;
+    }
+    /* Compact 2x Interactive Exhibit Mode (?embed=inline) — placed last so cascade cleanly overrides base grid */
+    body.is-inline {
+      display: block;
+      padding: 0;
+      min-height: 0;
+      background: #101018;
+      overflow: hidden;
+    }
+    body.is-inline .masthead,
+    body.is-inline .side-col,
+    body.is-inline .nes-pad,
+    body.is-inline .deck-controls,
+    body.is-inline .crt-strip,
+    body.is-inline .forge-meter-top { display: none; }
+    body.is-inline .shell {
+      width: 100%;
+      max-width: 100%;
+      border: 0;
+      box-shadow: none;
+      background: #101018;
+      color: #fffaf0;
+    }
+    body.is-inline .workspace {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      padding: 0;
+      gap: 0;
+      background: #101018;
+    }
+    body.is-inline .crt-unit {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      width: 100%;
+      padding: 16px 16px 14px;
+      background: #101018;
+      border: 0;
+      box-shadow: none;
+      gap: 0;
+    }
+    body.is-inline .screen-frame {
+      width: 512px;
+      max-width: 100%;
+      margin: 0 auto;
+      border: 1px solid #2b3042;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+    }
+    body.is-inline .forge-meter {
+      width: 512px;
+      max-width: 100%;
+      margin: 0 auto;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      gap: 0;
+    }
+    body.is-inline .forge-bar-track {
+      height: 3px;
+      border-radius: 0;
+      background: #1d2130;
+    }
+    body.is-inline .inline-panel {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      width: 100%;
+      gap: 10px 14px;
+      padding: 10px 16px;
+      background: #151824;
+      border-top: 1px solid #252a3a;
+    }
+    .il-group {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 7px;
+    }
+    .il-btn {
+      appearance: none;
+      border: 1px solid #353b4f;
+      background: #1c2030;
+      color: #e6ebf5;
+      font-family: var(--mono);
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 6px 11px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .il-btn:hover { border-color: #ffd830; color: #ffd830; }
+    .il-btn.primary {
+      background: #ff7300;
+      border-color: #ff7300;
+      color: #101018;
+      font-weight: 800;
+    }
+    .il-btn.primary:hover { background: #ff8a26; border-color: #ffd830; color: #101018; }
+    .il-btn.cyan { color: #3ef0ff; border-color: #285b6a; }
+    .il-btn.cyan:hover { border-color: #3ef0ff; }
+    .il-btn.is-on { border-color: #ffd830; color: #ffd830; }
+    .il-link {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #a9b4c9;
+      text-decoration: none;
+      padding: 4px 5px;
+    }
+    .il-link:hover { color: #ffd830; text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header class="masthead">
+      <div class="brand">
+        <span class="brand-tag">GES-85 // CYCLE-ACCURATE 6502 + 2C02 + 2A03 TESTBENCH</span>
+        <h1>SUPER GIOVANNI — 1985 / 1986 NES ROM LAUNCHER</h1>
+      </div>
+      <div class="rom-bar" role="toolbar" aria-label="Cartridge Selector">
+        <button id="btn-nrom" type="button" class="rom-btn active">
+          <span class="slot-k">1</span> 1985 NROM-256 (40 KiB)
+        </button>
+        <button id="btn-unrom" type="button" class="rom-btn">
+          <span class="slot-k">2</span> 1986 UNROM-128 (128 KiB)
+        </button>
+        <label class="file-label" title="Load a local Mapper 0 (NROM) or Mapper 2 (UNROM) .nes file (non-split testbench)">
+          LOAD .NES
+          <input id="rom-file" class="sr-only" type="file" accept=".nes" />
+        </label>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <!-- Left: 2C02 PPU Screen + Controls -->
+      <section class="crt-unit" aria-label="NES 2C02 Video Output">
+        <div class="crt-strip">
+          <span class="led-pill">
+            <span id="status-led" class="led" aria-hidden="true"></span>
+            <span id="status-text">BOOTING 6502 WASM...</span>
+          </span>
+          <span id="audio-pill" class="led-pill">AUDIO: PRESS ANY KEY</span>
+          <span id="fps-pill" class="led-pill">60.0 FPS</span>
+        </div>
+
+        <div id="screen-frame" class="screen-frame" tabindex="0" aria-label="NES 2C02 CRT Screen — click to focus and unlock 2A03 audio">
+          <canvas id="nes-canvas" width="256" height="240"></canvas>
+          <div class="scanlines" aria-hidden="true"></div>
+        </div>
+
+        <div class="forge-meter" role="status" aria-live="polite">
+          <div class="forge-meter-top">
+            <span id="forge-label">READY · 1.789773 MHz RICOH 2A03 (0 HARDWARE MULTIPLIES)</span>
+            <span id="forge-cycles">0 CYC</span>
+          </div>
+          <div class="forge-bar-track">
+            <div id="forge-fill" class="forge-bar-fill"></div>
+          </div>
+        </div>
+
+        <div class="deck-controls">
+          <div class="ctrl-group">
+            <button id="btn-pause" type="button" class="deck-btn" aria-pressed="false">PAUSE (P)</button>
+            <button id="btn-audio" type="button" class="deck-btn is-on" aria-pressed="true">2A03 AUDIO ON (M)</button>
+            <button id="btn-crt" type="button" class="deck-btn" aria-pressed="false">CRT SCANLINES</button>
+          </div>
+          <div class="ctrl-group">
+            <button id="btn-reset" type="button" class="deck-btn danger">HARD RESET (R)</button>
+          </div>
+        </div>
+
+        <!-- Clickable / Touch 1985 NES Pad -->
+        <div class="nes-pad" aria-label="Interactive 1985 NES Controller">
+          <div class="dpad">
+            <div></div>
+            <button type="button" class="pad-key" data-bit="16" aria-label="D-Pad Up">&uarr;</button>
+            <div></div>
+            <button type="button" class="pad-key" data-bit="64" aria-label="D-Pad Left">&larr;</button>
+            <div style="background:#202228;border:2px solid #141517;"></div>
+            <button type="button" class="pad-key" data-bit="128" aria-label="D-Pad Right">&rarr;</button>
+            <div></div>
+            <button type="button" class="pad-key" data-bit="32" aria-label="D-Pad Down">&darr;</button>
+            <div></div>
+          </div>
+          <div class="pad-mid">
+            <button type="button" class="pad-key" data-bit="4">SELECT</button>
+            <button type="button" class="pad-key" data-bit="8">START</button>
+          </div>
+          <div class="pad-ab">
+            <button type="button" class="pad-key" data-bit="2" title="B: Sprint">B</button>
+            <button type="button" class="pad-key" data-bit="1" title="A: Jump">A</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right: Pre-Configured Controls & Live 6502/2C02 Hardware Inspector -->
+      <aside class="side-col">
+        <section class="card">
+          <div class="card-hdr">
+            <span>PRE-CONFIGURED CONTROLS</span>
+            <span id="gamepad-badge">KEYBOARD + GAMEPAD</span>
+          </div>
+          <div class="card-body">
+            <div class="keymap-grid">
+              <span><kbd>&larr;</kbd> <kbd>&rarr;</kbd> / <kbd>A</kbd> <kbd>D</kbd></span><span>Run Giovanni (NES D-Pad)</span>
+              <span><kbd>Space</kbd> / <kbd>Z</kbd> / <kbd>&uarr;</kbd></span><span><strong>A</strong> &mdash; Jump (84 px deterministic)</span>
+              <span><kbd>Shift</kbd> / <kbd>X</kbd></span><span><strong>B</strong> &mdash; Sprint (3 px/f)</span>
+              <span><kbd>Enter</kbd></span><span><strong>START</strong> &mdash; Play / Pause &amp; Live 6502 Neural Net Overlay</span>
+              <span><kbd>Tab</kbd> (screen) / <kbd>C</kbd></span><span><strong>SELECT</strong> &mdash; Toggle 1P PLAY &harr; 6502 AI DEMO</span>
+              <span><kbd>Z</kbd> / <kbd>X</kbd> (in Pause)</span><span><strong>A</strong> Forge Live &middot; <strong>B</strong> Jump to Next Stage</span>
+              <span><kbd>1</kbd> / <kbd>2</kbd> &middot; <kbd>R</kbd></span><span>Switch NROM / UNROM &middot; Hard Reset</span>
+            </div>
+            <div class="dl-row">
+              <a class="dl-link" href="../super_giovanni_1985_nrom40k.nes" download>&darr; NROM-40K (.nes)</a>
+              <a class="dl-link" href="../super_giovanni_1986_unrom128k.nes" download>&darr; UNROM-128K (.nes)</a>
+              <a id="article-ed-link" class="dl-link" href="../../" target="_top">Article &amp; Demo Home &nearr;</a>
+              <a id="browser-ed-link" class="dl-link" href="../../play/" target="_top">Browser Prototype &nearr;</a>
+              <a class="dl-link" href="https://github.com/mars-llm/super-giovanni-llm" target="_blank" rel="noopener noreferrer">GitHub &nearr;</a>
+            </div>
+            <p class="note-line">
+              Runs the exact compiled <code>.nes</code> binaries via our zero-dependency 27.9&nbsp;KiB C99&rarr;WASM cycle-accurate Ricoh 2A03 (151/151 6502 opcodes + 4-ch APU) &amp; 2C02 PPU core.
+            </p>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-hdr">
+            <span>LIVE 1985 HARDWARE TELEMETRY</span>
+            <span id="cart-spec">NROM-256</span>
+          </div>
+          <div class="card-body">
+            <div class="tele-grid">
+              <div class="tele-box">
+                <span class="tele-k">CARTRIDGE / MAPPER</span>
+                <span id="t-mapper" class="tele-v">&mdash;</span>
+              </div>
+              <div class="tele-box">
+                <span class="tele-k">LAST 6502 AI FORGE</span>
+                <span id="t-forge" class="tele-v ok">&mdash;</span>
+              </div>
+              <div class="tele-box">
+                <span class="tele-k">STAGE / MODE</span>
+                <span id="t-stage" class="tele-v">&mdash;</span>
+              </div>
+              <div class="tele-box">
+                <span class="tele-k">BOSS / 2C02 FX</span>
+                <span id="t-boss" class="tele-v">&mdash;</span>
+              </div>
+              <div class="tele-box">
+                <span class="tele-k">SCORE / COINS / LIVES</span>
+                <span id="t-score" class="tele-v">&mdash;</span>
+              </div>
+              <div class="tele-box">
+                <span class="tele-k">MID-FRAME $2007 WR</span>
+                <span id="t-ppu" class="tele-v ok">0 (CLEAN)</span>
+              </div>
+              <div class="tele-box">
+                <span class="tele-k">6502 REGISTERS</span>
+                <span id="t-cpu" class="tele-v">&mdash;</span>
+              </div>
+              <div class="tele-box">
+                <span class="tele-k">2A03 APU WRITES</span>
+                <span id="t-apu" class="tele-v">0</span>
+              </div>
+            </div>
+            <div id="t-z" class="z-box">Z ($E0..$EF): 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00</div>
+          </div>
+        </section>
+      </aside>
+
+      <section class="inline-panel" aria-label="1985 NES Controls">
+        <div class="il-group">
+          <button id="il-play1p" type="button" class="il-btn primary">&#9654; Play 1P</button>
+          <button id="il-aidemo" type="button" class="il-btn cyan">AI Demo</button>
+          <button id="il-nn" type="button" class="il-btn">Neural View</button>
+        </div>
+        <div class="il-group">
+          <button id="il-audio" type="button" class="il-btn">Audio Off</button>
+          <button id="il-reset" type="button" class="il-btn">Reset</button>
+          <a class="il-link" href="./" target="_top">Full Launcher &nearr;</a>
+          <a class="il-link" href="../super_giovanni_1985_nrom40k.nes" download>&darr; .nes</a>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script type="module">
+    const ROMS = {
+      nrom: {
+        name: "1985 NROM-256 (40 KiB · Mapper 0)",
+        short: "NROM-256",
+        url: "../super_giovanni_1985_nrom40k.nes",
+        expectedCyc: 1760000,
+      },
+      unrom: {
+        name: "1986 UNROM-128 (128 KiB · CHR-RAM)",
+        short: "UNROM-128",
+        url: "../super_giovanni_1986_unrom128k.nes",
+        expectedCyc: 1313000,
+      },
+    };
+
+    const FX_NAMES = ["DAYLIGHT", "INFERNO DUSK", "MIDNIGHT STORM", "CYBER-TWILIGHT"];
+    const BOSS_NAMES = ["NONE", "MECHA-KING", "STORM-WYVERN"];
+
+    const canvas = document.getElementById("nes-canvas");
+    const ctx = canvas.getContext("2d", { alpha: false });
+    const imgData = ctx.createImageData(256, 240);
+    const screenFrame = document.getElementById("screen-frame");
+
+    const ui = {
+      btnNrom: document.getElementById("btn-nrom"),
+      btnUnrom: document.getElementById("btn-unrom"),
+      romFile: document.getElementById("rom-file"),
+      statusLed: document.getElementById("status-led"),
+      statusText: document.getElementById("status-text"),
+      audioPill: document.getElementById("audio-pill"),
+      fpsPill: document.getElementById("fps-pill"),
+      forgeLabel: document.getElementById("forge-label"),
+      forgeCycles: document.getElementById("forge-cycles"),
+      forgeFill: document.getElementById("forge-fill"),
+      btnPause: document.getElementById("btn-pause"),
+      btnAudio: document.getElementById("btn-audio"),
+      btnCrt: document.getElementById("btn-crt"),
+      btnReset: document.getElementById("btn-reset"),
+      cartSpec: document.getElementById("cart-spec"),
+      gamepadBadge: document.getElementById("gamepad-badge"),
+      tMapper: document.getElementById("t-mapper"),
+      tForge: document.getElementById("t-forge"),
+      tStage: document.getElementById("t-stage"),
+      tBoss: document.getElementById("t-boss"),
+      tScore: document.getElementById("t-score"),
+      tPpu: document.getElementById("t-ppu"),
+      tCpu: document.getElementById("t-cpu"),
+      tApu: document.getElementById("t-apu"),
+      tZ: document.getElementById("t-z"),
+    };
+
+    const NES_BASE = 64;
+    let memory, exp, layout;
+    let currentSlot = "nrom";
+    let customRomBytes = null;
+    let customRomName = "";
+    let paused = false;
+    let audioMuted = false;
+    let audioCtx = null;
+    let apuNode = null;
+    let audioReady = false;
+    let audioInitPromise = null;
+    const audioPool = [];
+    const slotCache = new Map();
+    let loadSeq = 0;
+    let keyMask = 0;
+    let padUiMask = 0;
+    let autoPausedByParent = false;
+    const autoTapQueue = [];
+
+    function queueTap(bit, holdFrames = 5, gapFrames = 5) {
+      for (let i = 0; i < holdFrames; i++) autoTapQueue.push(bit);
+      for (let i = 0; i < gapFrames; i++) autoTapQueue.push(0);
+    }
+
+    const ilUi = {
+      status: document.getElementById("il-status"),
+      play1p: document.getElementById("il-play1p"),
+      aidemo: document.getElementById("il-aidemo"),
+      nn: document.getElementById("il-nn"),
+      audio: document.getElementById("il-audio"),
+      reset: document.getElementById("il-reset"),
+    };
+
+    // Keyboard bindings -> NES Controller 1 bitmask ($4016):
+    // A=0x01, B=0x02, SELECT=0x04, START=0x08, UP=0x10, DOWN=0x20, LEFT=0x40, RIGHT=0x80
+    // Note: The 6502 ROM natively accepts UP (0x10) for Jump in-game and cursor toggle on Title Screen!
+    const KEY_TO_BIT = {
+      ArrowRight: 0x80, KeyD: 0x80,
+      ArrowLeft: 0x40,  KeyA: 0x40,
+      ArrowDown: 0x20,  KeyS: 0x20,
+      ArrowUp: 0x10,    KeyW: 0x10,
+      Space: 0x01, KeyZ: 0x01, KeyK: 0x01,
+      ShiftLeft: 0x02, ShiftRight: 0x02, KeyX: 0x02, KeyJ: 0x02,
+      Enter: 0x08,
+      Tab: 0x04, KeyC: 0x04,
+    };
+
+    let activeSampleRate = 48000;
+
+    function ensureAudio() {
+      if (audioReady) {
+        if (audioCtx && audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
+        return Promise.resolve();
+      }
+      if (audioInitPromise) return audioInitPromise;
+      audioInitPromise = (async () => {
+        try {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return;
+          try {
+            audioCtx = new AC({ sampleRate: 48000 });
+          } catch {
+            audioCtx = new AC();
+          }
+          activeSampleRate = Math.min(96000, Math.max(8000, Math.round(audioCtx.sampleRate || 48000)));
+          if (exp) exp.nes_set_sample_rate(NES_BASE, activeSampleRate);
+          await audioCtx.audioWorklet.addModule("./apu_worklet.js?v=3");
+          apuNode = new AudioWorkletNode(audioCtx, "nes-apu-processor", {
+            numberOfInputs: 0,
+            numberOfOutputs: 1,
+            outputChannelCount: [1],
+          });
+          apuNode.port.onmessage = (ev) => {
+            if (ev.data && ev.data.type === "recycle" && ev.data.buf && audioPool.length < 8) {
+              audioPool.push(new Float32Array(ev.data.buf));
+            }
+          };
+          apuNode.connect(audioCtx.destination);
+          apuNode.port.postMessage({ type: "mute", value: audioMuted });
+          if (audioCtx.state === "suspended") await audioCtx.resume();
+          audioReady = true;
+          updateAudioUi();
+        } catch (err) {
+          console.warn("AudioWorklet init warning:", err);
+          ui.audioPill.textContent = "AUDIO: UNAVAILABLE";
+          audioInitPromise = null;
+        }
+      })();
+      return audioInitPromise;
+    }
+
+    function updateAudioUi() {
+      ui.btnAudio.textContent = audioMuted ? "2A03 AUDIO OFF (M)" : "2A03 AUDIO ON (M)";
+      ui.btnAudio.classList.toggle("is-on", !audioMuted);
+      ui.btnAudio.setAttribute("aria-pressed", String(!audioMuted));
+      if (ilUi.audio) {
+        const liveAudio = audioReady && !audioMuted;
+        ilUi.audio.textContent = liveAudio ? "Audio On" : "Audio Off";
+        ilUi.audio.classList.toggle("is-on", liveAudio);
+      }
+      if (!audioReady) {
+        ui.audioPill.textContent = audioMuted ? "AUDIO: MUTED" : "AUDIO: PRESS ANY KEY";
+      } else {
+        ui.audioPill.textContent = audioMuted ? "2A03 AUDIO: MUTED" : "2A03 4-CH: LIVE";
+      }
+    }
+
+    async function initWasm() {
+      const resp = await fetch("./nes6502_web.wasm", { cache: "no-store" });
+      if (!resp.ok) throw new Error(`HTTP ${resp.status} loading nes6502_web.wasm`);
+      const bytes = await resp.arrayBuffer();
+      memory = new WebAssembly.Memory({ initial: 24 });
+      const table = new WebAssembly.Table({ initial: 0, element: "anyfunc" });
+      const { instance } = await WebAssembly.instantiate(bytes, {
+        env: { __linear_memory: memory, __indirect_function_table: table },
+      });
+      exp = instance.exports;
+      exp.nes_layout_info(16);
+      const u32 = new Uint32Array(memory.buffer, 16, 7);
+      layout = {
+        romOff: u32[0],
+        fbOff: u32[1],
+        audioOff: u32[2],
+        telOff: u32[3],
+        ramOff: u32[4],
+        totalBytes: u32[5],
+        romCap: u32[6],
+      };
+    }
+
+    function loadRomBytes(bytes, label, shortName) {
+      if (!bytes || bytes.length < 16 || bytes.length > layout.romCap) {
+        const msg = `ROM SIZE ERROR (${bytes ? bytes.length : 0} B; max ${layout.romCap} B)`;
+        ui.statusText.textContent = msg;
+        throw new Error(msg);
+      }
+      const dst = new Uint8Array(memory.buffer, NES_BASE + layout.romOff, bytes.length);
+      dst.set(bytes);
+      const rc = exp.nes_load_rom(NES_BASE, bytes.length);
+      if (rc !== 0) {
+        const reasons = {
+          [-1]: "INVALID SIZE",
+          [-2]: "NOT AN iNES 1.0 FILE",
+          [-3]: "TRAINER UNSUPPORTED",
+          [-4]: "UNSUPPORTED PRG/CHR BANKS",
+          [-5]: "UNSUPPORTED MAPPER (ONLY 0/2)",
+          [-6]: "TRUNCATED ROM",
+        };
+        const reason = reasons[rc] || `CODE ${rc}`;
+        ui.statusText.textContent = `ROM ERROR: ${reason}`;
+        throw new Error(`nes_load_rom failed (${rc}): ${reason}`);
+      }
+      exp.nes_set_sample_rate(NES_BASE, activeSampleRate);
+      if (apuNode) apuNode.port.postMessage({ type: "clear" });
+      paused = false;
+      accumMs = 0;
+      lastTs = 0;
+      ui.btnPause.textContent = "PAUSE (P)";
+      ui.btnPause.classList.remove("is-on");
+      ui.btnPause.setAttribute("aria-pressed", "false");
+      ui.cartSpec.textContent = shortName;
+      ui.statusText.textContent = `LIVE · ${label}`;
+    }
+
+    async function loadSlot(slot, forceRefetch = false) {
+      const seq = ++loadSeq;
+      currentSlot = slot;
+      customRomBytes = null;
+      ui.btnNrom.classList.toggle("active", slot === "nrom");
+      ui.btnUnrom.classList.toggle("active", slot === "unrom");
+      const meta = ROMS[slot];
+      let buf = !forceRefetch ? slotCache.get(slot) : null;
+      if (!buf) {
+        const resp = await fetch(meta.url, { cache: "no-store" });
+        if (!resp.ok) throw new Error(`Failed to fetch ${meta.url}: HTTP ${resp.status}`);
+        buf = new Uint8Array(await resp.arrayBuffer());
+        slotCache.set(slot, buf);
+      }
+      if (seq !== loadSeq) return;
+      loadRomBytes(buf, meta.name, meta.short);
+    }
+
+    function pollGamepadMask() {
+      const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+      let m = 0;
+      let connected = false;
+      for (const gp of pads) {
+        if (!gp || !gp.connected) continue;
+        connected = true;
+        if (gp.buttons[0]?.pressed) m |= 0x01; // A
+        if (gp.buttons[1]?.pressed || gp.buttons[2]?.pressed) m |= 0x02; // B
+        if (gp.buttons[8]?.pressed) m |= 0x04; // SELECT
+        if (gp.buttons[9]?.pressed) m |= 0x08; // START
+        if (gp.buttons[12]?.pressed || (gp.axes[1] ?? 0) < -0.45) m |= 0x10;
+        if (gp.buttons[13]?.pressed || (gp.axes[1] ?? 0) > 0.45) m |= 0x20;
+        if (gp.buttons[14]?.pressed || (gp.axes[0] ?? 0) < -0.45) m |= 0x40;
+        if (gp.buttons[15]?.pressed || (gp.axes[0] ?? 0) > 0.45) m |= 0x80;
+      }
+      ui.gamepadBadge.textContent = connected ? "GAMEPAD CONNECTED ✓" : "KEYBOARD + GAMEPAD";
+      return m;
+    }
+
+    function cleanSocd(mask) {
+      if ((mask & 0xC0) === 0xC0) mask &= ~0xC0; // Cancel simultaneous Left+Right
+      if ((mask & 0x30) === 0x30) mask &= ~0x30; // Cancel simultaneous Up+Down
+      return mask & 0xFF;
+    }
+
+    function renderTelemetry() {
+      const t = new Uint32Array(memory.buffer, NES_BASE + layout.telOff, 32);
+      const ram = new Uint8Array(memory.buffer, NES_BASE + layout.ramOff, 2048);
+
+      const mapper = t[7];
+      const bank = t[8];
+      const chrIsRam = t[9];
+      const badPpu = t[10];
+      const apuWr = t[11];
+      const prgKb = t[27];
+      const flags = t[31];
+      const minSp = (flags >>> 8) & 0xFF;
+      const peakStack = 0xFF - minSp;
+
+      ui.tMapper.textContent = mapper === 2
+        ? `UNROM (B${bank} · ${prgKb}K + ${chrIsRam ? "8K CHR-RAM" : "8K CHR-ROM"})`
+        : `NROM (${prgKb}K PRG + ${chrIsRam ? "8K CHR-RAM" : "8K CHR-ROM"})`;
+      ui.tPpu.textContent = badPpu === 0 ? "0 (HARDWARE CLEAN)" : `${badPpu} VIOLATIONS!`;
+      ui.tPpu.className = badPpu === 0 ? "tele-v ok" : "tele-v hot";
+      ui.tCpu.textContent = `PC:$${t[0].toString(16).toUpperCase().padStart(4, "0")} A:$${t[1].toString(16).toUpperCase().padStart(2, "0")} SP:$${t[4].toString(16).toUpperCase().padStart(2, "0")} (${peakStack}B)`;
+      ui.tApu.textContent = apuWr.toLocaleString();
+
+      // Gate Super Giovanni RAM-specific telemetry when a custom third-party .nes ROM is loaded
+      if (customRomBytes) {
+        ui.tForge.textContent = "N/A (CUSTOM ROM)";
+        ui.tForge.className = "tele-v";
+        ui.tStage.textContent = "CUSTOM .NES RUNNING";
+        ui.tStage.className = "tele-v";
+        ui.tBoss.textContent = "—";
+        ui.tBoss.className = "tele-v";
+        ui.tScore.textContent = "—";
+        ui.tScore.className = "tele-v";
+        ui.tZ.textContent = `CUSTOM ROM (${customRomName}) · 2A03 6502 + 2C02 PPU LIVE`;
+        ui.statusLed.className = paused ? "led paused" : "led";
+        ui.forgeFill.className = "forge-bar-fill ready";
+        ui.forgeFill.style.width = "100%";
+        ui.forgeLabel.textContent = `CUSTOM .NES ACTIVE · 60 FPS 2C02 · ${chrIsRam ? "8K CHR-RAM" : "8K CHR-ROM"}`;
+        ui.forgeCycles.textContent = `minSP:$${minSp.toString(16).toUpperCase().padStart(2, "0")}`;
+        return;
+      }
+
+      const inInfer = t[12] === 1;
+      const lastInfCyc = t[13];
+      const screenCnt = t[14];
+      const stageNum = ((flags >>> 16) & 0xFF) || Math.max(1, screenCnt);
+      const mode = t[15];
+      const score = t[16];
+      const coins = t[17];
+      const lives = t[18];
+      const fx = t[19];
+      const boss = t[20];
+      const bossHp = t[21];
+      const onTitle = t[22] === 1;
+      const curInfCyc = t[25];
+      const nextReady = (flags & 1) === 1;
+      const gameOver = (flags & 2) === 2;
+
+      ui.tForge.textContent = lastInfCyc > 0
+        ? `${(lastInfCyc / 1789773).toFixed(3)} s (${lastInfCyc.toLocaleString()} cyc)`
+        : (inInfer ? "BG PRE-FORGING #1..." : "READY");
+      ui.tForge.className = "tele-v ok";
+      if (ilUi.status) {
+        const forgeStr = lastInfCyc > 0 ? `${(lastInfCyc / 1789773).toFixed(2)}s AI` : (inInfer ? "FORGING #1" : "READY");
+        const modeStr = onTitle ? "TITLE" : (gameOver ? "GAME OVER" : (mode === 1 ? `STG #${stageNum} AI` : `STG #${stageNum} 1P`));
+        ilUi.status.textContent = `${modeStr} · ${forgeStr}`;
+      }
+      if (gameOver) {
+        ui.tStage.textContent = `GAME OVER (STG #${String(stageNum).padStart(2, "0")}) · PRESS ENTER`;
+        ui.tStage.className = "tele-v hot";
+      } else {
+        ui.tStage.textContent = onTitle
+          ? "TITLE SCREEN (PRESS ENTER)"
+          : `STG #${String(stageNum).padStart(2, "0")} · ${mode === 1 ? "6502 AI DEMO" : "1P PLAY"}`;
+        ui.tStage.className = "tele-v";
+      }
+      ui.tBoss.textContent = bossHp > 0
+        ? `${BOSS_NAMES[boss] || "BOSS"} [${bossHp}HP] · ${FX_NAMES[fx] || "FX"}`
+        : `${FX_NAMES[fx] || "DAYLIGHT"}`;
+      ui.tBoss.className = bossHp > 0 ? "tele-v hot" : "tele-v";
+      ui.tScore.textContent = `${String(score).padStart(6, "0")} · ${coins}c · ${lives}UP`;
+      ui.tScore.className = lives === 0 ? "tele-v hot" : "tele-v";
+
+      const zOff = onTitle ? 0xE0 : 0x07B4;
+      let zHex = onTitle ? "PRE-FORGE Z ($E0..$EF):" : "LIVE Z ($07B4..$07C3):";
+      for (let i = 0; i < 16; i++) {
+        zHex += " " + ram[zOff + i].toString(16).toUpperCase().padStart(2, "0");
+      }
+      ui.tZ.textContent = zHex;
+
+      const expCyc = currentSlot === "unrom" ? ROMS.unrom.expectedCyc : ROMS.nrom.expectedCyc;
+      if (ilUi.status) {
+        const forgeStr = lastInfCyc > 0 ? `${(lastInfCyc / 1789773).toFixed(2)}s AI` : (inInfer ? "FORGING #1" : "READY");
+        const modeStr = onTitle ? "TITLE" : (gameOver ? "GAME OVER" : (mode === 1 ? `STG #${stageNum} AI` : `STG #${stageNum} 1P`));
+        ilUi.status.textContent = `${modeStr} · ${forgeStr}`;
+      }
+      if (gameOver) {
+        ui.statusLed.className = "led gameover";
+        ui.forgeFill.className = "forge-bar-fill gameover";
+        ui.forgeFill.style.width = "100%";
+        ui.forgeLabel.textContent = mode === 1
+          ? "GAME OVER (0 LIVES) · AI AUTO-RESTARTING CLEAN RUN..."
+          : "GAME OVER (0 LIVES) · PRESS ENTER (START) OR SPACE (A) TO RESTART";
+        ui.forgeCycles.textContent = "0UP";
+      } else if (inInfer) {
+        const pct = Math.min(99, Math.round((curInfCyc / expCyc) * 100));
+        ui.statusLed.className = paused ? "led paused" : "led forging";
+        ui.forgeFill.className = "forge-bar-fill";
+        ui.forgeLabel.textContent = onTitle
+          ? `BG 6502 PRE-FORGING STAGE #1 (${pct}%) · 60 FPS TITLE LIVE`
+          : `BG 6502 FORGING NEXT STAGE (${pct}%) · 60 FPS GAMEPLAY + 2A03 LIVE`;
+        ui.forgeCycles.textContent = `${curInfCyc.toLocaleString()} CYC (${(curInfCyc / 1789773).toFixed(2)}s)`;
+        ui.forgeFill.style.width = `${pct}%`;
+      } else if (nextReady) {
+        ui.statusLed.className = paused ? "led paused" : "led";
+        ui.forgeFill.className = "forge-bar-fill ready";
+        ui.forgeLabel.textContent = onTitle
+          ? "STAGE #1 PRE-FORGED IN 6502 RAM ✓ · PRESS ENTER FOR 0 ms WAIT!"
+          : `NEXT STAGE PRE-FORGED IN RAM ✓ (0 ms WAIT!) · 1,963 / 2,048 B STOCK RAM`;
+        ui.forgeCycles.textContent = lastInfCyc > 0 ? `BG: ${(lastInfCyc / 1789773).toFixed(3)}s` : "READY";
+        ui.forgeFill.style.width = "100%";
+      } else {
+        ui.statusLed.className = paused ? "led paused" : "led";
+        ui.forgeFill.className = "forge-bar-fill";
+        ui.forgeLabel.textContent = onTitle
+          ? "1985 TITLE BANNER · PRESS ENTER (START) OR C/TAB (SELECT)"
+          : `60 FPS 2C02 · ${chrIsRam ? "STOCK CHR-RAM" : "8K CHR-ROM"} · 1,963 / 2,048 B STOCK RAM`;
+        ui.forgeCycles.textContent = lastInfCyc > 0 ? `BG: ${(lastInfCyc / 1789773).toFixed(3)}s` : "IDLE";
+        ui.forgeFill.style.width = lastInfCyc > 0 ? "100%" : "0%";
+      }
+    }
+
+    // Event Wiring
+    window.addEventListener("keydown", (e) => {
+      if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      ensureAudio();
+      if (!e.repeat) {
+        if (e.code === "Digit1") { e.preventDefault(); loadSlot("nrom"); return; }
+        if (e.code === "Digit2") { e.preventDefault(); loadSlot("unrom"); return; }
+        if (e.code === "KeyR") { e.preventDefault(); triggerReset(); return; }
+        if (e.code === "KeyP") { e.preventDefault(); togglePause(); return; }
+        if (e.code === "KeyM") { e.preventDefault(); toggleAudio(); return; }
+      }
+      // Preserve keyboard Tab focus navigation unless the NES screen has focus
+      if (e.code === "Tab" && document.activeElement !== screenFrame) return;
+      const bit = KEY_TO_BIT[e.code];
+      if (bit) {
+        e.preventDefault();
+        keyMask |= bit;
+      }
+    });
+
+    window.addEventListener("keyup", (e) => {
+      const bit = KEY_TO_BIT[e.code];
+      if (bit) {
+        if (e.code !== "Tab" || document.activeElement === screenFrame) e.preventDefault();
+        keyMask &= ~bit;
+      }
+    });
+
+    window.addEventListener("blur", () => {
+      keyMask = 0;
+      padUiMask = 0;
+      document.querySelectorAll(".pad-key.pressed").forEach((el) => el.classList.remove("pressed"));
+    });
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) {
+        keyMask = 0;
+        padUiMask = 0;
+      } else {
+        accumMs = 0;
+        lastTs = 0;
+      }
+    });
+
+    document.querySelectorAll(".pad-key").forEach((btn) => {
+      const bit = Number(btn.dataset.bit);
+      const down = (e) => {
+        e.preventDefault();
+        ensureAudio();
+        padUiMask |= bit;
+        btn.classList.add("pressed");
+        if (btn.setPointerCapture) {
+          try { btn.setPointerCapture(e.pointerId); } catch {}
+        }
+      };
+      const up = (e) => {
+        e.preventDefault();
+        padUiMask &= ~bit;
+        btn.classList.remove("pressed");
+      };
+      btn.addEventListener("pointerdown", down);
+      btn.addEventListener("pointerup", up);
+      btn.addEventListener("pointercancel", up);
+      btn.addEventListener("lostpointercapture", up);
+    });
+
+    screenFrame.addEventListener("click", () => {
+      ensureAudio();
+      screenFrame.focus();
+    });
+
+    function triggerReset() {
+      if (customRomBytes) {
+        try {
+          loadRomBytes(customRomBytes, customRomName, "CUSTOM");
+        } catch (err) {
+          ui.statusLed.className = "led gameover";
+          ui.statusText.textContent = `RESET FAILED: ${err instanceof Error ? err.message : String(err)}`;
+          console.error(err);
+        }
+      } else {
+        loadSlot(currentSlot).catch((err) => { ui.statusText.textContent = `LOAD ERROR: ${err.message}`; });
+      }
+    }
+
+    function togglePause() {
+      paused = !paused;
+      accumMs = 0;
+      lastTs = 0;
+      ui.btnPause.textContent = paused ? "RESUME (P)" : "PAUSE (P)";
+      ui.btnPause.classList.toggle("is-on", paused);
+      ui.btnPause.setAttribute("aria-pressed", String(paused));
+      if (paused && apuNode) apuNode.port.postMessage({ type: "clear" });
+      renderTelemetry();
+    }
+
+    function toggleAudio() {
+      audioMuted = !audioMuted;
+      if (apuNode) apuNode.port.postMessage({ type: "mute", value: audioMuted });
+      updateAudioUi();
+    }
+
+    ui.btnNrom.addEventListener("click", () => { ensureAudio(); loadSlot("nrom"); });
+    ui.btnUnrom.addEventListener("click", () => { ensureAudio(); loadSlot("unrom"); });
+    ui.btnPause.addEventListener("click", togglePause);
+    ui.btnAudio.addEventListener("click", () => { ensureAudio(); toggleAudio(); });
+    ui.btnCrt.addEventListener("click", () => {
+      const on = screenFrame.classList.toggle("crt-on");
+      ui.btnCrt.classList.toggle("is-on", on);
+      ui.btnCrt.setAttribute("aria-pressed", String(on));
+    });
+    ui.btnReset.addEventListener("click", () => { ensureAudio(); triggerReset(); });
+
+    if (ilUi.play1p) {
+      ilUi.play1p.addEventListener("click", () => {
+        ensureAudio();
+        screenFrame.focus();
+        if (!exp || !layout) return;
+        const t = new Uint32Array(memory.buffer, NES_BASE + layout.telOff, 32);
+        const ram = new Uint8Array(memory.buffer, NES_BASE + layout.ramOff, 2048);
+        const onTitle = t[22] === 1;
+        const mode = t[15];
+        const gameOver = ((t[24] & 2) === 2);
+        if (onTitle) {
+          if (ram[0x078C] === 1) queueTap(0x04);
+          queueTap(0x08);
+        } else if (gameOver) {
+          queueTap(0x08);
+        } else if (mode === 1) {
+          queueTap(0x04);
+        }
+      });
+    }
+    if (ilUi.aidemo) {
+      ilUi.aidemo.addEventListener("click", () => {
+        ensureAudio();
+        screenFrame.focus();
+        if (!exp || !layout) return;
+        const t = new Uint32Array(memory.buffer, NES_BASE + layout.telOff, 32);
+        const ram = new Uint8Array(memory.buffer, NES_BASE + layout.ramOff, 2048);
+        const onTitle = t[22] === 1;
+        const mode = t[15];
+        const gameOver = ((t[24] & 2) === 2);
+        if (onTitle) {
+          if (ram[0x078C] === 0) queueTap(0x04);
+          queueTap(0x08);
+        } else if (gameOver) {
+          queueTap(0x08);
+        } else if (mode === 0) {
+          queueTap(0x04);
+        }
+      });
+    }
+    if (ilUi.nn) {
+      ilUi.nn.addEventListener("click", () => {
+        ensureAudio();
+        screenFrame.focus();
+        queueTap(0x08);
+      });
+    }
+    if (ilUi.audio) {
+      ilUi.audio.addEventListener("click", () => {
+        if (!audioReady) {
+          audioMuted = false;
+          ensureAudio().then(() => updateAudioUi());
+        } else {
+          toggleAudio();
+        }
+      });
+    }
+    if (ilUi.reset) {
+      ilUi.reset.addEventListener("click", () => {
+        ensureAudio();
+        autoTapQueue.length = 0;
+        triggerReset();
+      });
+    }
+
+    window.addEventListener("message", (e) => {
+      if (e.data && e.data.type === "ges-vis") {
+        autoPausedByParent = !e.data.visible;
+        if (autoPausedByParent && apuNode) apuNode.port.postMessage({ type: "clear" });
+        if (!autoPausedByParent) { accumMs = 0; lastTs = 0; }
+      }
+    });
+
+    async function handleLocalFile(file) {
+      if (!file) return;
+      try {
+        await ensureAudio();
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        customRomBytes = bytes;
+        customRomName = file.name;
+        ui.btnNrom.classList.remove("active");
+        ui.btnUnrom.classList.remove("active");
+        loadRomBytes(bytes, file.name, "CUSTOM");
+      } catch (err) {
+        customRomBytes = null;
+        customRomName = "";
+        ui.statusLed.className = "led gameover";
+        ui.statusText.textContent = `LOAD FAILED: ${err.message}`;
+        console.error(err);
+      } finally {
+        ui.romFile.value = "";
+      }
+    }
+
+    ui.romFile.addEventListener("change", (e) => handleLocalFile(e.target.files?.[0]));
+    screenFrame.addEventListener("dragover", (e) => { e.preventDefault(); screenFrame.classList.add("drag-over"); });
+    screenFrame.addEventListener("dragleave", () => screenFrame.classList.remove("drag-over"));
+    screenFrame.addEventListener("drop", (e) => {
+      e.preventDefault();
+      screenFrame.classList.remove("drag-over");
+      handleLocalFile(e.dataTransfer?.files?.[0]);
+    });
+
+    // Exact 60.0988 Hz NTSC Paced Emulation Loop (jitter-clamped for 60Hz & 120Hz ProMotion displays)
+    const NTSC_STEP_MS = 1000 / 60.0988;
+    let accumMs = 0;
+    let lastTs = 0;
+    let fpsFrames = 0;
+    let fpsLast = 0;
+
+    function tick(ts) {
+      requestAnimationFrame(tick);
+      if (!lastTs) { lastTs = ts; fpsLast = ts; return; }
+      const dt = Math.min(50, ts - lastTs);
+      lastTs = ts;
+
+      if (paused || autoPausedByParent || document.hidden || !exp) return;
+
+      accumMs = Math.min(accumMs + dt, NTSC_STEP_MS * 2.5);
+      let stepped = false;
+      let steps = 0;
+      while (accumMs >= NTSC_STEP_MS && steps < 2) {
+        const autoMask = autoTapQueue.length > 0 ? autoTapQueue.shift() : 0;
+        const mask = cleanSocd(keyMask | padUiMask | autoMask | pollGamepadMask());
+        exp.nes_set_pad(NES_BASE, mask);
+        const rc = exp.nes_step_frame(NES_BASE);
+        if (rc !== 0) {
+          paused = true;
+          ui.statusText.textContent = "6502 HALTED";
+          break;
+        }
+        const tel = new Uint32Array(memory.buffer, NES_BASE + layout.telOff, 32);
+        const nSamp = tel[30];
+        if (apuNode && !audioMuted && nSamp > 0) {
+          let buf = null;
+          for (let pi = audioPool.length - 1; pi >= 0; pi--) {
+            if (audioPool[pi].length === nSamp) {
+              buf = audioPool.splice(pi, 1)[0];
+              break;
+            }
+          }
+          if (!buf) buf = new Float32Array(nSamp);
+          buf.set(new Float32Array(memory.buffer, NES_BASE + layout.audioOff, nSamp));
+          apuNode.port.postMessage(buf, [buf.buffer]);
+        }
+        accumMs -= NTSC_STEP_MS;
+        stepped = true;
+        steps++;
+        fpsFrames++;
+      }
+
+      if (stepped) {
+        const fbBytes = new Uint8ClampedArray(memory.buffer, NES_BASE + layout.fbOff, 256 * 240 * 4);
+        imgData.data.set(fbBytes);
+        ctx.putImageData(imgData, 0, 0);
+        renderTelemetry();
+      }
+
+      if (ts - fpsLast >= 500) {
+        const fps = (fpsFrames * 1000) / (ts - fpsLast);
+        ui.fpsPill.textContent = `${fps.toFixed(1)} FPS`;
+        fpsFrames = 0;
+        fpsLast = ts;
+      }
+    }
+
+    const browserEdLink = document.getElementById("browser-ed-link");
+    const articleEdLink = document.getElementById("article-ed-link");
+    if (
+      !window.location.pathname.includes("/nes/launcher") &&
+      (window.location.hostname === "127.0.0.1" || window.location.hostname === "localhost")
+    ) {
+      if (browserEdLink) browserEdLink.href = "http://127.0.0.1:4173/";
+      if (articleEdLink) articleEdLink.href = "https://github.com/mars-llm/super-giovanni-llm/blob/main/docs/article/endless_super_giovanni_x_article.md";
+    }
+
+    (async () => {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const embedMode = params.get("embed");
+        if (embedMode === "1") document.body.classList.add("is-embed");
+        if (embedMode === "inline") {
+          document.body.classList.add("is-inline");
+          const postHeight = () => {
+            const shell = document.querySelector(".shell");
+            const h = Math.ceil((shell ? shell.getBoundingClientRect().height : document.body.scrollHeight));
+            if (h > 100) {
+              try { window.parent?.postMessage({ type: "ges-height", height: h }, "*"); } catch {}
+            }
+          };
+          if ("ResizeObserver" in window) {
+            const ro = new ResizeObserver(postHeight);
+            ro.observe(document.querySelector(".shell") || document.body);
+          }
+          window.addEventListener("resize", postHeight);
+          requestAnimationFrame(postHeight);
+        }
+        await initWasm();
+        const initialRom = params.get("rom") === "unrom" ? "unrom" : "nrom";
+        await loadSlot(initialRom);
+        updateAudioUi();
+        requestAnimationFrame(tick);
+      } catch (err) {
+        console.error(err);
+        ui.statusText.textContent = `BOOT ERROR: ${err.message}`;
+      }
+    })();
+  </script>
+</body>
+</html>

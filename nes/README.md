@@ -1,0 +1,76 @@
+# 1985 & 1986 Stock NES Cartridges (`6502` / `2 KiB RAM` / `0` Multiplies)
+
+Two 100% original, **full playable** iNES 1.0 `.nes` cartridges compiled for unmodified stock **`1.789773 MHz` MOS 6502 (Ricoh 2A03)** NES hardware — **zero custom co-processors, zero expansion RAM (`1,152 B` neural ping-pong / `1,963 B` total mapped inside stock `2,048 B` NES RAM with disjoint `LIVE_MAP`), preemptive background 6502 neural forging during 60 FPS gameplay, and zero hardware multiplications** — verified from cold power-on reset (randomized RAM/OAM/VRAM garbage, 29,658-cycle 2C02G warmup, OAM decay guard, and Mapper 2 bus-conflict enforcement) in a cycle-accurate Ricoh 2A03 + 2C02 PPU emulator (ready for Mesen, FCEUX, OpenEmu, RetroArch, or an EverDrive N8; not yet filmed off a physical console PCB).
+
+![Live real-time 1985 40 KiB NROM-256 6502 emulator gameplay, neural Super-Enemy FX, and concurrent background 6502 level forging capture](../docs/assets/super_giovanni_1985_6502_live.gif)
+
+*(Real-time 20 FPS capture — zero speed-up — directly from the cycle-accurate Ricoh 2A03 + 2C02 PPU emulator: boots on the 1985 Title Screen while pre-forging Stage #1 in the background, plays Stages 1–3 in `1P PLAY` — including Stage 3's Neural Cyber-Twilight 2C02 FX & `24×16` Storm-Wyvern Super-Enemy — then toggles `SELECT` on Stage 4 for the built-in 6502 `AI AUTO-DEMO`, flipping pre-forged stages in 2 VBlank frames (`~33 ms`) with zero AI wait and unbroken 4-channel 2A03 chiptunes.)*
+
+## Instant Play: Pre-Configured GES-85 NES Launcher (Zero Installs!)
+
+No external emulator required — launch BOTH compiled `.nes` cartridges immediately at 60 FPS with authentic 4-channel Ricoh 2A03 hardware audio (`AudioWorklet` + exact NTSC Frame Counter, synced to your host audio device's native sample rate) and live 6502/2C02 hardware telemetry:
+
+```bash
+# Start the pre-configured GES-85 Launcher on http://127.0.0.1:4174/launcher/
+./nes/play_nes.sh                  # Slot 1: 1985 NROM-256 (40 KiB · 0.961 s batch · 0.96-1.03 s live BG)
+./nes/play_nes.sh --rom unrom      # Slot 2: 1986 UNROM-128 CHR-RAM (128 KiB · 0.681 s batch · 0.70-0.74 s live BG)
+./nes/play_nes.sh --native         # Optional: open in Mesen / OpenEmu / RetroArch (retroarch_giovanni.cfg) / FCEUX
+```
+
+- **macOS Finder Double-Click:** [`nes/Play_Super_Giovanni_NES.command`](Play_Super_Giovanni_NES.command)
+- **Zero-Dependency WASM Core:** [`nes/launcher/nes6502_web.c`](launcher/nes6502_web.c) → `27.9 KiB` (`28,517 B`) [`nes6502_web.wasm`](launcher/nes6502_web.wasm) implementing all **151/151 official MOS 6502 opcodes** & up to `256 KiB` iNES ROMs (rebuilt & verified against both ROMs at 44.1 / 48.0 / 96.0 kHz by pure-stdlib [`nes/build_launcher_wasm.py`](build_launcher_wasm.py))
+- **Pre-Configured Controls:** `←`/`→` (`A`/`D`) Move · `Space`/`Z`/`↑` **A** (Jump / Forge Live in Pause) · `Shift`/`X` **B** (Sprint / Next Stage in Pause) · `Enter` **START** (Play / Pause & Toggle Live 6502 Neural Net Overview on Nametable 1) · `Tab`/`C` **SELECT** (`1P ↔ AI Demo`) · `1`/`2` Switch Cartridge · `R` Reset · `P` Pause · `M` Mute · plus USB/Bluetooth Gamepad & clickable NES Pad.
+
+## Shipped Playable Cartridges
+
+You can also load either `.nes` file directly in **Mesen**, **FCEUX**, **OpenEmu**, **RetroArch** (with [`launcher/retroarch_giovanni.cfg`](launcher/retroarch_giovanni.cfg)), or an **EverDrive N8**:
+
+| Cartridge | Stock Hardware Board | ROM Size | PRG Used | RAM Usage (of `2,048 B`) | Emulated Speed @ `1.79 MHz` | Raw & Repaired Parity | 400-Screen Marathon *(NES 16×16 / 84 px)* |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **`super_giovanni_1985_nrom40k.nes`** | 1985 `NROM-256` (Mapper 0 — *Super Mario Bros.*, `32K PRG + 8K CHR-ROM`) | **`40 KiB`** (`40,976 B`) | `32,749 / 32,762 B` (`99.9%`) | **`1,152 B`** AI ping-pong (`1,963 B` total w/ `LIVE_MAP`) | **`0.961 s`** batch (`1,719,653` cyc) / **`0.96–1.03 s`** live BG | `1,792/1,792` (`100.000%`) | `100%` playable · `0` cages/broken pipes |
+| **`super_giovanni_1986_unrom128k.nes`** | 1986 `UNROM-128` (Mapper 2 — *Mega Man / Castlevania*, `128K PRG + 8K CHR-RAM`, bus-conflict safe) | **`128 KiB`** (`131,088 B`) | `96,364 / 131,072 B` (`73.5%`, incl. `8K` CHR in B6) | **`1,152 B`** AI ping-pong (`1,963 B` total w/ `LIVE_MAP`) | **`0.681 s`** batch (`1,218,813` cyc) / **`0.70–0.74 s`** live BG | `1,792/1,792` (`100.000%`) | `100%` playable · `0` cages/broken pipes |
+
+### Exact Internal RAM Breakdown (Stock `2,048 B`, Zero Cart WRAM, Dual-Thread Disjoint Layout)
+- **Live Playable Stage (`LIVE_MAP`, `$0100–$01DF`):** **`224 B`** (owned exclusively by the 60-Hz NMI game engine while Main Thread forges Stage `N+1` in the background!)
+- **6502 Hardware Stack (`$01E0–$01FF`):** **`20 B`** measured peak NROM / UNROM (`min_sp = $EB >= $E0`, hard-asserted by emulator)
+- **OAM DMA Shadow Page (`$0200–$02FF`):** **`256 B`** (DMA-refreshed before every `$2001=$1E` enable so 2C02G dynamic DRAM OAM never decays)
+- **Neural Ping-Pong Activation Buffers:** `BUF_A` (`$0300–$047F`, `384 B`) + `BUF_B` (`$0480–$077F`, `768 B`) = **`1,152 B`** (owned 100% by Main Thread neural engine)
+- **Permanent Game, Enemy, Boss, Neural FX, `LIVE_Z`, HUD, NN Overlay, Game Over & Audio State:** `$0780–$07C9` = **`74 B`**
+- **Disjoint Zero Page (`$0000–$00FF`):** **`237 B`** live (`$00–$8F` & `$A0–$EF` neural thread; `$90–$9F` & `$F0–$FF` NMI 60-Hz game/sync/controller thread)
+- **Total Mapped Peak Across Concurrent Threads:** **`1,963 B / 2,048 B`** (**`85 B` free**!)
+
+### Controls & Full 1985 Game Features (NMI-Synced 60 FPS + 4-Channel Ricoh 2A03 Audio)
+- **Title Screen:** Press **`SELECT`** or **`UP` / `DOWN`** to choose **`1P PLAY`** (default) or **`AI AUTO-DEMO`**, then press **`START`** (or **`A`**) to begin.
+- **D-Pad Left / Right:** Run Orange Super Giovanni (3-frame animated run cycle + hardware OAM H-flip + swept zero-penetration wall collision).
+- **B (hold):** Sprint (`3 px/frame` vs. `2 px/frame` walk).
+- **A / Up:** Deterministic `84 px` parabolic jump (raised-fist jump pose + live 2A03 Pulse-1 sweep SFX); stomp Spiky Plum Beetle-Walkers (`+100` pts), Sky-Blue Winged Flyers (`+200` pts), 2-HP Super-Enemies (`+200` armor crack / `+500` KO!), and bonk `?`-Blocks (`+200` pts + spinning coin popup).
+- **SELECT (in-game):** Toggle between **`1P PLAY`** and the cartridge's built-in 6502 **`AI AUTO-DEMO`** anytime — a fresh rising-edge D-pad/A/B press immediately hands control back to the human player (both modes run the exact same live 6502 neural level generator; only Giovanni's controller input switches between human and built-in autopilot).
+- **START (in-game):** Pause gameplay & toggle the **Dark-CRT 6502 Neural Network Schematic Screen** instantaneously in 1 VBlank (`$2000` hardware Nametable 0 `$2000` ↔ Nametable 1 `$2400` with jet-black `$3F00=$0F` CRT backdrop, zero blackout; `DOWN` is intentionally untouched in gameplay!). Renders a visual S-curve 5-layer circuit diagram (`[Z]→[FC0]→[FC1]→[D0]↓[D1]→[D2]→[GRD]→[MAP]`) using 14 custom schematic CHR tiles, a glowing golden OAM pointer hopping live across the active 6502 layer, a 12-segment emerald progress bar + plain-English step name (`FC0 LATENT`..`STAGE READY!`), and a framed golden telemetry card (`STG`, `DIFF`, `MODE`, `BOSS`, `FX`, `SEED`, `RAM`). While paused: press **`A`** to forge the next stage live while watching the schematic run, **`B`** to jump straight into the next stage, **`SELECT`** to toggle `1P ↔ AI`, or **`START`** to resume (restoring authentic biome sky immediately)!
+- **Neural-Driven Super-Enemies & 2C02 Special FX (Every 2–4 Stages):** Pure 6502 assembly inspects the preserved neural latent code (`Z` at `$E0–$EF`) and generated stage geometry (`BUF_A`, zero mutation) to trigger **Inferno Dusk**, **Midnight Thunder Storm**, or **Neural Cyber-Twilight** (`$3F00` palette swaps, `$3F00` lightning flashes, `$2005` seismic screen shake, 4 OAM weather particles) and spawn a pre-rendered `24×16`, 2-HP Super-Enemy (**Mecha-King Shroom** with seismic leaps, landing shake & rolling fire embers, or **Storm-Wyvern** with neural-amplified swoop dives & aimed diagonal lightning orbs).
+- **Preemptive Background Neural Forging (Walk off right edge `x >= 238`, or `START → B`):** While the 60-Hz NMI handles Title Screen / Gameplay / 4-channel 2A03 Audio in `~5–10%` of the 1.79 MHz CPU, the Main Thread continuously pre-forges Stage `N+1` into `BUF_A` (`0.93–1.01 s` live on NROM / `0.70–0.73 s` live on UNROM — finishing long before Giovanni crosses a screen!). Crossing `x >= 238` triggers a **0-ms AI-wait, 2-frame (`~33 ms`) flip-screen stage swap** with zero "FORGING" freeze and unbroken 4-channel chiptune music!
+- **True Animated 1985 `GAME OVER` Screen (`3 → 2 → 1 → 0`):** Taking 3 hits (with single-hit pit protection so enemy knockback never double-decrements) hides all gameplay/enemy sprites cleanly, plays a **6-note descending 2A03 Game Over melody** (`C5→B4→A4→G4→E4→C4` on Pulse 2 + Triangle), and reveals a **centered `16×8` riveted 1985 `GAME OVER` card** over 9 VBlank frames (0 blackout, 0 palette bleed) displaying live `SCORE`, `STG`, `CN`, and a blinking golden cursor beside `PRESS START!` until `START`/`A` starts a fresh run (auto-restarts after `2.0 s` in `AI AUTO-DEMO`).
+- **4-Channel Ricoh 2A03 Hardware Audio (`$4015 = $0F` / `$0B` on Triangle rests):** Pulse 1 SFX (Jump, 2-note Coin `B5→E6`, Stomp, Hurt, Menu Blip, Stage Chime), Pulse 2 original 32-step 1985 Overworld melody, Triangle walking bassline, and **Noise channel** (`$400C..$400F`) thunder claps & boss seismic impacts, using hardware-accurate even-index length-counter durations.
+
+## How It Works (Compiled-Weight 6502 Machine Opcodes)
+1. **Exact Locked-Shift Integer QAT (`train_nes6502.py`):** Trains ternary `{-1, 0, +1}` (NROM) and 5-level `{-2, -1, 0, +1, +2}` (UNROM) weights with exact `uint5 [0..31]` activations and fixed right-shifts — zero train/export drift. Both original 38 KiB QAT checkpoints are tracked in [`nes/weights/`](weights/) so `build_nes6502_rom.py --verify` works out-of-the-box on a fresh clone.
+2. **Weights Compiled Into 3-Cycle Zero-Page `ADC` Opcodes (`build_nes6502_rom.py`):** Every non-zero weight compiles directly into 2-byte Zero-Page `ADC` instructions with `ASL A` folding for `±2` weights (zero weights emit zero bytes and consume zero cycles). Fused 4-tap parity convolutions over `2×2` Zero-Page neighbor windows (`D1`, `D2`), flat 2-bit `FC0` with sky-pad folding, 2-bit packed `FC1` + 5 cold corner/edge `D0` taps on NROM (freeing ~2 KiB for the dark-CRT Nametable-1 Neural Schematic Pause Screen, riveted Game Over screen, and pit-safe AI Demo!), unrolled `ROR A` shifts, 5/40 inlined `D2_FINISH` argmax finishers on NROM, RLE Title Banner + Neural Schematic, and stock Bank 6 CHR-RAM upload on UNROM fit the entire preemptive neural decoder, live schematic inspector, animated Game Over screen, **and** full 1985 game engine into `32,749 / 32,762 B` (`0.961 s` batch / `0.96–1.03 s` live BG) on NROM and `96,364 B` (`0.681 s` batch / `0.70–0.74 s` live BG) on stock CHR-RAM UNROM with `100.000%` bit-exact raw AND repaired parity, `0` uninitialized RAM reads, `0` mid-frame PPU writes, `0` decayed 2C02G OAM enables, hardened NES-001 Soft-Reset, and `8,192/8,192` CHR-RAM parity.
+3. **Complete 4-Pass 6502 Guardrail + Zero-Mutation Decorators:** Enforces horizontal pipe pairing, spawn-zone pipe exclusion (`cols 0..1`), vertical `[ ]` stem grounding to solid floor + 2-tile pipe headroom, `<= 4`-tile pipe height, `<= 3`-tile pit width with crisp 2-tile-thick ground crust, guaranteed open spawn runway (`col 1` rows `7..11`, `col 2` rows `9..11`) & right exit, 2-tile headroom above row-8 walls (zero floor-to-ceiling seals), and 4-tile jump chimneys ahead of every ground-level wall/pipe (zero overhang softlocks); sky clouds and horizon bushes decorate the PPU nametable directly without mutating `LIVE_MAP` or `BUF_A`.
+
+## Rebuild & Verify From Scratch
+
+```bash
+# 1. Optional: retrain both exact-integer 6502 models (~3.5 min on CPU; pre-trained checkpoints live in nes/weights/)
+./venv/bin/python nes/train_nes6502.py
+
+# 2. Rebuild BOTH iNES 1.0 cartridges AND run full 100.000% raw+repaired bit-parity, 0 mid-frame PPU writes & Stage-3 Boss check
+./venv/bin/python nes/build_nes6502_rom.py --verify --screens 8
+
+# 3. Verify already-shipped ROMs without rebuilding (also run by scripts/verify_from_scratch.sh Stage 7)
+./venv/bin/python nes/build_nes6502_rom.py --verify-only --screens 8
+
+# 4. Run MesenCE-strict NES-001 hardware compliance suite (cold-boot RAM/OAM/UNROM randomization, Soft Reset w/ live PPU, 0 uninit RAM reads, VBlank timing, 8-sprite scanline cap, 50-stage endless uniqueness)
+cc -O2 -Wall -Wextra -Werror nes/test_nes_hardware_strict.c -o /tmp/test_nes_hardware_strict && /tmp/test_nes_hardware_strict
+
+# 5. Re-record the real-time 1985 6502 emulator capture GIF (docs/assets/super_giovanni_1985_6502_live.gif)
+./venv/bin/python nes/build_nes6502_gif.py
+```

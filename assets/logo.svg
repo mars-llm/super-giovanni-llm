@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="160" height="160" shape-rendering="crispEdges">
+  <!-- SPDX-License-Identifier: MIT -->
+  <!-- Copyright (c) 2026 Marsmensch <marsmensch+928334@users.noreply.github.com> -->
+  <!-- 32x32 Dual-Mode 1985 Pixel-Art Release Logo: Option C GES-85 Pixel-Bot Giovanni -->
+
+  <!-- Outer Warm-Cream Contrast Rim (uniform 1-unit halo on Dark Mode #0d1117 and Light Mode #ffffff) -->
+  <rect x="7" y="1" width="18" height="30" fill="#fffaf0"/>
+  <rect x="5" y="2" width="22" height="28" fill="#fffaf0"/>
+  <rect x="4" y="3" width="24" height="26" fill="#fffaf0"/>
+  <rect x="3" y="4" width="26" height="24" fill="#fffaf0"/>
+  <rect x="2" y="5" width="28" height="22" fill="#fffaf0"/>
+  <rect x="1" y="7" width="30" height="18" fill="#fffaf0"/>
+
+  <!-- 1985 Cartridge Ink Bezel -->
+  <rect x="7" y="2" width="18" height="28" fill="#101018"/>
+  <rect x="5" y="3" width="22" height="26" fill="#101018"/>
+  <rect x="4" y="4" width="24" height="24" fill="#101018"/>
+  <rect x="3" y="5" width="26" height="22" fill="#101018"/>
+  <rect x="2" y="7" width="28" height="18" fill="#101018"/>
+
+  <!-- Inner Deep CRT Indigo-Blue Backdrop -->
+  <rect x="7" y="3" width="18" height="26" fill="#1b3066"/>
+  <rect x="5" y="4" width="22" height="24" fill="#1b3066"/>
+  <rect x="4" y="5" width="24" height="22" fill="#1b3066"/>
+  <rect x="3" y="7" width="26" height="18" fill="#1b3066"/>
+  <rect x="6" y="4" width="20" height="14" fill="#254494"/>
+  <rect x="7" y="4" width="18" height="2" fill="#3a66cf"/>
+  <!-- Corner LED Rivets in Cyan and Gold -->
+  <rect x="6" y="5" width="1" height="1" fill="#3ef0ff"/>
+  <rect x="25" y="5" width="1" height="1" fill="#3ef0ff"/>
+  <rect x="6" y="26" width="1" height="1" fill="#ffd830"/>
+  <rect x="25" y="26" width="1" height="1" fill="#ffd830"/>
+
+  <!-- Twin Gold Antennae (Top Left and Top Right) -->
+  <rect x="7" y="5" width="3" height="2" fill="#101018"/>
+  <rect x="8" y="7" width="3" height="3" fill="#101018"/>
+  <rect x="8" y="6" width="1" height="1" fill="#fff6a8"/>
+  <rect x="8" y="7" width="2" height="2" fill="#ffd830"/>
+  <rect x="9" y="9" width="2" height="1" fill="#e6a800"/>
+
+  <rect x="22" y="5" width="3" height="2" fill="#101018"/>
+  <rect x="21" y="7" width="3" height="3" fill="#101018"/>
+  <rect x="23" y="6" width="1" height="1" fill="#fff6a8"/>
+  <rect x="22" y="7" width="2" height="2" fill="#ffd830"/>
+  <rect x="21" y="9" width="2" height="1" fill="#e6a800"/>
+
+  <!-- Pixel-Bot Head Outer Dark Ink Outline -->
+  <rect x="9" y="8" width="14" height="1" fill="#101018"/>
+  <rect x="7" y="9" width="18" height="2" fill="#101018"/>
+  <rect x="6" y="11" width="20" height="12" fill="#101018"/>
+  <rect x="7" y="23" width="18" height="2" fill="#101018"/>
+  <rect x="9" y="25" width="14" height="1" fill="#101018"/>
+
+  <!-- Side Cream Ear Pods with Gold Pins -->
+  <rect x="4" y="14" width="3" height="6" fill="#101018"/>
+  <rect x="5" y="15" width="2" height="4" fill="#fffaf0"/>
+  <rect x="5" y="16" width="1" height="2" fill="#ffd830"/>
+  <rect x="25" y="14" width="3" height="6" fill="#101018"/>
+  <rect x="25" y="15" width="2" height="4" fill="#fffaf0"/>
+  <rect x="26" y="16" width="1" height="2" fill="#ffd830"/>
+
+  <!-- Glossy Tangerine-Orange CRT Helmet Shell -->
+  <rect x="9" y="9" width="14" height="1" fill="#ffba42"/>
+  <rect x="11" y="9" width="7" height="1" fill="#ffe18c"/>
+  <rect x="7" y="10" width="18" height="2" fill="#ff8c1a"/>
+  <rect x="7" y="12" width="18" height="9" fill="#ff7300"/>
+  <rect x="7" y="21" width="18" height="2" fill="#d94e00"/>
+  <rect x="9" y="23" width="14" height="2" fill="#b83800"/>
+  <!-- Left specular rim & right shadow -->
+  <rect x="7" y="11" width="2" height="9" fill="#ff9e2c"/>
+  <rect x="23" y="11" width="2" height="10" fill="#c44000"/>
+
+  <!-- Dark Rounded CRT Face-Screen Bezel -->
+  <rect x="10" y="12" width="12" height="1" fill="#101018"/>
+  <rect x="9" y="13" width="14" height="8" fill="#101018"/>
+  <rect x="10" y="21" width="12" height="1" fill="#101018"/>
+  <!-- Subtle CRT Glass Top Reflection -->
+  <rect x="10" y="13" width="12" height="1" fill="#1b2638"/>
+
+  <!-- Cheerful Glowing Cyan Pixel Eyes (Option C Signature Optics) -->
+  <rect x="11" y="15" width="3" height="4" fill="#3ef0ff"/>
+  <rect x="11" y="15" width="1" height="1" fill="#d8feff"/>
+  <rect x="12" y="18" width="1" height="1" fill="#101018"/>
+  <rect x="18" y="15" width="3" height="4" fill="#3ef0ff"/>
+  <rect x="18" y="15" width="1" height="1" fill="#d8feff"/>
+  <rect x="19" y="18" width="1" height="1" fill="#101018"/>
+
+  <!-- Tiny Glowing Cyan Chest Core Hint at Bottom Center -->
+  <rect x="14" y="26" width="4" height="2" fill="#101018"/>
+  <rect x="15" y="26" width="2" height="1" fill="#3ef0ff"/>
+</svg>

@@ -1,0 +1,66 @@
+<svg class="prop-cart-stack" viewBox="0 0 192 142" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="cartFace" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#dfdfd9" />
+              <stop offset="100%" stop-color="#b4b4ad" />
+            </linearGradient>
+            <linearGradient id="cartTop" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#ecece6" />
+              <stop offset="100%" stop-color="#c9c9c2" />
+            </linearGradient>
+          </defs>
+          <!-- Soft Walnut Contact Shadow -->
+          <ellipse cx="98" cy="132" rx="84" ry="8" fill="#180b04" opacity="0.62" />
+
+          <!-- Cartridge 4 (Bottom): CASTLE 85 -->
+          <g transform="translate(8, 106)">
+            <rect x="0" y="0" width="166" height="24" rx="2" fill="url(#cartFace)" stroke="#232428" stroke-width="1.6" />
+            <rect x="2" y="1" width="28" height="22" fill="#9a9b9f" />
+            <path d="M6 2 V22 M11 2 V22 M16 2 V22 M21 2 V22 M26 2 V22" stroke="#6c6e73" stroke-width="1.6" />
+            <rect x="36" y="4" width="122" height="16" rx="1" fill="#1f2024" />
+            <rect x="36" y="4" width="16" height="16" fill="#d84315" />
+            <text x="103" y="15" text-anchor="middle" fill="#ff9e66" font-family="ui-monospace, Menlo, monospace" font-size="8.2" font-weight="900" letter-spacing="1.2">CASTLE 85</text>
+          </g>
+
+          <!-- Cartridge 3: NIGHT RUN -->
+          <g transform="translate(13, 82)">
+            <rect x="2" y="23" width="162" height="3" fill="#1a120c" opacity="0.38" />
+            <rect x="0" y="0" width="166" height="24" rx="2" fill="url(#cartFace)" stroke="#232428" stroke-width="1.6" />
+            <rect x="2" y="1" width="28" height="22" fill="#9a9b9f" />
+            <path d="M6 2 V22 M11 2 V22 M16 2 V22 M21 2 V22 M26 2 V22" stroke="#6c6e73" stroke-width="1.6" />
+            <rect x="36" y="4" width="122" height="16" rx="1" fill="#1d3d6e" />
+            <rect x="36" y="4" width="16" height="16" fill="#4aa3df" />
+            <text x="103" y="15" text-anchor="middle" fill="#f5f5f0" font-family="ui-monospace, Menlo, monospace" font-size="8.2" font-weight="900" letter-spacing="1.2">NIGHT RUN</text>
+          </g>
+
+          <!-- Cartridge 2: OVERWORLD -->
+          <g transform="translate(5, 58)">
+            <rect x="2" y="23" width="162" height="3" fill="#1a120c" opacity="0.38" />
+            <rect x="0" y="0" width="166" height="24" rx="2" fill="url(#cartFace)" stroke="#232428" stroke-width="1.6" />
+            <rect x="2" y="1" width="28" height="22" fill="#9a9b9f" />
+            <path d="M6 2 V22 M11 2 V22 M16 2 V22 M21 2 V22 M26 2 V22" stroke="#6c6e73" stroke-width="1.6" />
+            <rect x="36" y="4" width="122" height="16" rx="1" fill="#f0b400" />
+            <rect x="36" y="4" width="16" height="16" fill="#238838" />
+            <text x="103" y="15" text-anchor="middle" fill="#181816" font-family="ui-monospace, Menlo, monospace" font-size="8.2" font-weight="900" letter-spacing="1.2">OVERWORLD</text>
+          </g>
+
+          <!-- Cartridge 1 (Top with 3/4 Top Face Visible): SUPER GIOVANNI -->
+          <g transform="translate(11, 14)">
+            <!-- Top Molded Cartridge Surface -->
+            <polygon points="10,0 172,0 166,22 0,22" fill="url(#cartTop)" stroke="#232428" stroke-width="1.6" stroke-linejoin="round" />
+            <!-- Left Recessed Grip Track on Top Face -->
+            <polygon points="16,2 40,2 34,20 10,20" fill="#b4b5ba" />
+            <path d="M18 6 H37 M16 11 H35 M14 16 H33" stroke="#7d7f86" stroke-width="1.4" />
+            <!-- Top Artwork Label Preview -->
+            <polygon points="48,4 162,4 157,18 43,18" fill="#d82800" />
+            <polygon points="52,7 156,7 153,13 49,13" fill="#f0b400" opacity="0.88" />
+            <!-- Front Edge of Top Cartridge -->
+            <rect x="2" y="45" width="162" height="3" fill="#1a120c" opacity="0.4" />
+            <rect x="0" y="21" width="166" height="24" rx="2" fill="url(#cartFace)" stroke="#232428" stroke-width="1.6" />
+            <rect x="2" y="22" width="28" height="22" fill="#9a9b9f" />
+            <path d="M6 23 V43 M11 23 V43 M16 23 V43 M21 23 V43 M26 23 V43" stroke="#6c6e73" stroke-width="1.6" />
+            <rect x="36" y="25" width="122" height="16" rx="1" fill="#d82800" />
+            <rect x="36" y="25" width="12" height="16" fill="#141517" />
+            <text x="103" y="36" text-anchor="middle" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="7.8" font-weight="900" letter-spacing="0.9">SUPER GIOVANNI</text>
+          </g>
+        </svg>

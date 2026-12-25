@@ -1,0 +1,14 @@
+{
+  "name": "Super Giovanni Procedural Public Dataset",
+  "license": "CC0-1.0 / MIT (100% original procedural levels & sprites, zero copyrighted assets)",
+  "num_levels": 180,
+  "level_shape_tiles": [
+    14,
+    96
+  ],
+  "playable_pct": 100.0,
+  "pipe_integrity_pct": 100.0,
+  "exported_64x256_images": 0,
+  "theme": "overworld",
+  "seed": 42
+}

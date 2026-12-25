@@ -1,0 +1,764 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="Endless Super Giovanni (GES-85) — 1985-era 8-bit browser platformer with 4-channel NES chiptunes, powered by a zero-dependency 98.4 KiB C99 Micro-WASM Tile-VAE (6.9 KiB SIMD kernel + 91.5 KiB QAT INT4 weights) running 100% locally in your browser."
+    />
+    <title>Endless Super Giovanni — GES-85 · 8-Bit Live AI System</title>
+    <link rel="icon" type="image/svg+xml" href="./logo.svg" />
+  </head>
+  <body>
+    <!-- Full-Viewport 1985 Wood-Paneled Living Room Stage (Editorial Inline SVGs + Pure Static CSS, 0 JS Cost) -->
+    <div class="room-backdrop" aria-hidden="true">
+      <div class="room-wall">
+        <!-- Left Wall: Museum-Grade Framed 1985 Retro-Arcade Poster -->
+        <img class="prop-poster" src="./room/prop-poster.svg" alt="" aria-hidden="true" decoding="async" />
+
+        <!-- Left Wall/Credenza: Sculptural 1980s Brass & Pleated-Linen Table Lamp -->
+        <img class="prop-lamp" src="./room/prop-lamp.svg" alt="" aria-hidden="true" decoding="async" />
+
+        <!-- Right Wall: Walnut Floating Shelf with Potted Monstera/Fern, Detailed VHS Cases & Retro Soda Can -->
+        <img class="prop-shelf" src="./room/prop-shelf.svg" alt="" aria-hidden="true" decoding="async" />
+      </div>
+
+      <div class="room-chair-rail"></div>
+      <div class="room-credenza">
+        <div class="credenza-top-lip"></div>
+
+        <!-- Left Credenza Prop: 3/4 Perspective Stack of 4 Original 1985 Grey Game Cartridges -->
+        <img class="prop-cart-stack" src="./room/prop-cart-stack.svg" alt="" aria-hidden="true" decoding="async" />
+
+        <!-- Right Credenza Prop: Sculpted 1985 Rectangular 8-Bit Gamepad + Naturally Draped Cord -->
+        <img class="prop-gamepad" src="./room/prop-gamepad.svg" alt="" aria-hidden="true" decoding="async" />
+
+        <div class="credenza-front-doors">
+          <div class="credenza-door"><span class="door-pull"></span></div>
+          <div class="credenza-door"><span class="door-pull"></span></div>
+          <div class="credenza-door"><span class="door-pull"></span></div>
+        </div>
+      </div>
+      <div class="room-carpet"></div>
+    </div>
+
+    <!-- Foreground Interactive Centerpiece on the Walnut Credenza -->
+    <main class="desk">
+      <!-- Context-Sensitive Service-Manual Banner (Visible ONLY when ? HELP mode is toggled ON) -->
+      <div class="help-banner" role="status" aria-live="polite">
+        <div class="help-banner-text">
+          <span class="help-banner-tag">SERVICE GUIDE</span>
+          <span>5-Zone Quick Reference &mdash; click <strong>? HELP</strong> or press <kbd>Esc</kbd> to return to normal view.</span>
+        </div>
+        <button id="btn-help-close" type="button" class="help-banner-close">CLOSE <kbd>ESC</kbd></button>
+      </div>
+
+      <!-- 1985 Color CRT Monitor + Giovanni Entertainment System (GES-85) Control Deck -->
+      <section class="console-rig" aria-label="Giovanni Entertainment System GES-85 and Color CRT Monitor">
+        <!-- Upper Unit: 1985 Color CRT Television Monitor -->
+        <div class="crt-monitor help-zone">
+          <div class="crt-topbar">
+            <span class="crt-channel">COLOR CRT &middot; CH 03 &middot; 120HZ+</span>
+            <div class="crt-topbar-right">
+              <button
+                id="btn-help"
+                type="button"
+                class="help-toggle-btn"
+                aria-pressed="false"
+                title="Toggle Context-Sensitive Page Help (?)"
+              >
+                <span class="help-q" aria-hidden="true">?</span>
+                <span>HELP</span>
+              </button>
+              <span id="ai-status-badge" class="power-module" aria-live="polite">
+                <span class="power-led" aria-hidden="true"></span>
+                <span class="power-text">WASM BOOTING</span>
+              </span>
+            </div>
+          </div>
+
+          <div class="crt-bezel">
+            <div class="stage-wrap">
+              <canvas
+                id="game-canvas"
+                width="480"
+                height="224"
+                aria-label="Endless Super Giovanni Game Canvas"
+              ></canvas>
+
+              <!-- Minimal Classic PAUSED Veil (Visible only when engine.paused === true) -->
+              <div id="pause-veil" class="pause-veil" hidden role="status" aria-live="polite">
+                <div class="pause-pill">
+                  <span class="pause-title">PAUSED</span>
+                  <span class="pause-sub">PRESS <kbd>P</kbd> OR <kbd>ESC</kbd> TO RESUME</span>
+                </div>
+              </div>
+
+              <!-- 1985 Cartridge Run Report Overlay (Game Over) -->
+              <div
+                id="overlay"
+                class="overlay"
+                hidden
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="overlay-title"
+              >
+                <div class="slip-card">
+                  <div class="slip-header">
+                    <span>GES-85 // CARTRIDGE RUN REPORT</span>
+                    <span>MICRO-WASM</span>
+                  </div>
+                  <div class="slip-body">
+                    <h2 id="overlay-title">GAME OVER</h2>
+                    <p id="overlay-subtitle">
+                      Every 32-tile chunk is generated live in a Web Worker by a zero-dependency 98.4&nbsp;KiB Micro-WASM neural decoder (6.9&nbsp;KiB SIMD kernel + 91.5&nbsp;KiB QAT INT4 weights) and verified for full-body jump reachability.
+                    </p>
+                    <div id="overlay-stats" class="stats-grid" hidden></div>
+                    <div class="actions">
+                      <button id="btn-start" type="button" class="cta">PLAY AGAIN (ENTER)</button>
+                      <button id="btn-title" type="button" class="btn-secondary">TITLE SCREEN (ESC)</button>
+                    </div>
+                    <p class="hint">
+                      <kbd>&larr;</kbd><kbd>&rarr;</kbd>/<kbd>A</kbd><kbd>D</kbd> Move &middot;
+                      <kbd>Space</kbd>/<kbd>W</kbd> Jump &middot;
+                      <kbd>P</kbd> Pause &middot;
+                      <kbd>B</kbd> Auto-Run &middot;
+                      <kbd>H</kbd> HUD
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Context-Sensitive Help Callout 1 -->
+          <div class="help-callout" role="note">
+            <span class="help-pin">1</span>
+            <span><strong>CRT Play Screen:</strong> Run with Arrows/WASD + Space, or choose AI Auto-Runner on the title screen &mdash; 60-Hz physics rendered smoothly at up to 120Hz+.</span>
+          </div>
+
+          <div class="crt-chin" aria-hidden="true">
+            <span class="crt-chin-label">RF VIDEO &middot; 2&times; INTEGER PIXELS</span>
+            <span class="crt-model-badge">GES-85</span>
+            <div class="crt-vents">
+              <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Lower Unit: Iconic Two-Tone 1985 Control Deck -->
+        <div class="control-deck">
+          <div class="deck-rib-band" aria-hidden="true">
+            <div class="deck-cart-lip">
+              <span class="cart-notch"></span>
+            </div>
+            <div class="deck-rib-fins"></div>
+          </div>
+
+          <!-- Light-Grey Upper Faceplate -->
+          <div class="deck-faceplate help-zone">
+            <header class="brand-lockup">
+              <div class="brand-emblem">
+                <img
+                  src="./logo.svg"
+                  alt="Super Giovanni Cap Emblem"
+                  class="brand-logo"
+                  width="28"
+                  height="28"
+                />
+              </div>
+              <div class="brand-type">
+                <div class="brand-title-line">
+                  <h1>SUPER GIOVANNI</h1>
+                  <span class="brand-sub">GIOVANNI ENTERTAINMENT SYSTEM</span>
+                </div>
+                <p class="play-hint">
+                  <kbd>&larr;</kbd><kbd>&rarr;</kbd> Move &middot;
+                  <kbd>Space</kbd> Jump &middot;
+                  <kbd>Shift</kbd> Sprint &middot;
+                  <kbd>P</kbd> Pause
+                </p>
+              </div>
+            </header>
+
+            <!-- 1985 Controller-Inspired Recessed Tactile Pod -->
+            <div class="controls-bar" role="toolbar" aria-label="Console Deck Controls">
+              <div class="ctrl-pills">
+                <button
+                  id="btn-pause"
+                  type="button"
+                  class="ctrl-pill"
+                  aria-pressed="false"
+                  disabled
+                  title="Pause or Resume Run (P / Esc)"
+                >
+                  <span class="btn-led" aria-hidden="true"></span>
+                  <span>PAUSE</span>
+                  <kbd>P</kbd>
+                </button>
+                <button
+                  id="btn-autorun"
+                  type="button"
+                  class="ctrl-pill"
+                  aria-pressed="false"
+                  title="Toggle AI Auto-Runner (B)"
+                >
+                  <span class="btn-led" aria-hidden="true"></span>
+                  <span>AUTO-RUN</span>
+                  <kbd>B</kbd>
+                </button>
+                <button
+                  id="btn-hud"
+                  type="button"
+                  class="ctrl-pill"
+                  aria-pressed="false"
+                  title="Toggle On-Screen AI Telemetry HUD (H)"
+                >
+                  <span class="btn-led" aria-hidden="true"></span>
+                  <span>HUD</span>
+                  <kbd>H</kbd>
+                </button>
+                <button
+                  id="btn-bgm"
+                  type="button"
+                  class="ctrl-pill active"
+                  aria-pressed="true"
+                  title="Toggle 1985 4-Channel Chiptune BGM (N)"
+                >
+                  <span class="btn-led" aria-hidden="true"></span>
+                  <span>BGM ON</span>
+                  <kbd>N</kbd>
+                </button>
+                <button
+                  id="btn-mute"
+                  type="button"
+                  class="ctrl-pill"
+                  aria-pressed="false"
+                  title="Mute All 8-Bit Audio — BGM &amp; SFX (M)"
+                >
+                  <span class="btn-led" aria-hidden="true"></span>
+                  <span>AUDIO</span>
+                  <kbd>M</kbd>
+                </button>
+              </div>
+              <div class="ctrl-action-well">
+                <button
+                  id="btn-restart"
+                  type="button"
+                  class="ctrl-round-red"
+                  title="Reset Run (R)"
+                >
+                  <span>RESET</span>
+                  <kbd>R</kbd>
+                </button>
+              </div>
+            </div>
+
+            <!-- Context-Sensitive Help Callout 3 -->
+            <div class="help-callout help-callout-full" role="note">
+              <span class="help-pin">3</span>
+              <span><strong>GES-85 Deck Switches:</strong> Pause (P), AI Auto-Runner (B), AI overlay (H), 1985 4-channel Chiptune music (N), master mute (M), or instant restart (R).</span>
+            </div>
+          </div>
+
+          <!-- Real-Time Live AI Chunk Forge (Spatial Context Sneak Peek) -->
+          <div class="deck-live-forge help-zone" aria-label="Real-Time Live AI Level Generation Sneak Peek">
+            <div class="forge-scope-frame">
+              <canvas
+                id="ai-sneak-canvas"
+                width="170"
+                height="82"
+                aria-label="Live preview of the next neural-generated level chunk with Giovanni distance tracker"
+              ></canvas>
+            </div>
+            <div class="forge-copy">
+              <div class="forge-eyebrow">
+                <span class="forge-dot" aria-hidden="true"></span>
+                <span>LIVE AI LEVEL FORGE &middot; REAL-TIME CHUNK PREVIEW</span>
+              </div>
+              <p class="forge-desc">
+                Watch the <strong>98.4&nbsp;KiB Micro-WASM AI</strong> (6.9&nbsp;KiB hand-written C99 SIMD kernel + 91.5&nbsp;KiB QAT INT4 weights) invent each upcoming 32-tile chunk live in your browser &mdash; stitched to the gold 2-tile seam, with zero-weight neural activation telemetry driving Boss &amp; 2C02 Weather FX every 2&ndash;4 chunks.
+              </p>
+              <p id="sneak-status" class="forge-status">
+                Warming up 98.4&nbsp;KiB Micro-WASM Web Worker&hellip;
+              </p>
+            </div>
+
+            <!-- Context-Sensitive Help Callout 2 -->
+            <div class="help-callout help-callout-full" role="note">
+              <span class="help-pin">2</span>
+              <span><strong>Live Chunk Forge:</strong> Left 2 gold columns = seam input from the previous chunk; right 32 columns = brand-new AI output; bottom bar tracks Giovanni&rsquo;s live distance into that chunk.</span>
+            </div>
+          </div>
+
+          <!-- Always-Visible Engraved Model Spec Faceplate (Dark-Charcoal Lower Base) -->
+          <div class="deck-spec-wrap help-zone">
+            <div class="deck-spec-bar" aria-label="Core AI Model Specs">
+              <div class="deck-spec-item">
+                <span class="deck-spec-k">MODEL</span>
+                <span class="deck-spec-v">91.5 KiB INT4 &middot; 6.9 KiB WASM</span>
+              </div>
+              <div class="deck-spec-item">
+                <span class="deck-spec-k">SPEED</span>
+                <span class="deck-spec-v">0.068 ms WASM &middot; 14.6k chk/s</span>
+              </div>
+              <div class="deck-spec-item">
+                <span class="deck-spec-k">RUNTIME</span>
+                <span class="deck-spec-v">128 KiB RAM &middot; 0 Deps</span>
+              </div>
+              <div class="deck-spec-item">
+                <span class="deck-spec-k">SAFETY</span>
+                <span class="deck-spec-v">99.8% 1st-Try &middot; 0 Broken Pipes</span>
+              </div>
+            </div>
+
+            <!-- Context-Sensitive Help Callout 4 -->
+            <div class="help-callout help-callout-inset" role="note">
+              <span class="help-pin">4</span>
+              <span><strong>Core Spec Strip:</strong> Always-visible essentials &mdash; a zero-dependency 98.4&nbsp;KiB Micro-WASM neural engine (6.9&nbsp;KiB C99 SIMD128 kernel + 91.5&nbsp;KiB QAT INT4 weights) running in 128&nbsp;KiB WASM linear RAM inside a browser Web Worker.</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 1985 Gamepad Touch Controls (Mobile / Coarse Pointer) -->
+      <div class="touch-bar" role="group" aria-label="Touch Controls">
+        <div class="touch-group">
+          <button id="touch-left" type="button" class="touch-btn" aria-label="Move Left">&larr;</button>
+          <button id="touch-right" type="button" class="touch-btn" aria-label="Move Right">&rarr;</button>
+        </div>
+        <div class="touch-action-well">
+          <button id="touch-sprint" type="button" class="touch-btn sprint">B &middot; RUN</button>
+          <button id="touch-jump" type="button" class="touch-btn jump">A &middot; JUMP</button>
+        </div>
+      </div>
+
+      <!-- 1985 Printed Instruction Booklet Resting on the Credenza (1-Click Progressive Disclosure) -->
+      <section class="booklet-dock help-zone" aria-label="Instruction Booklet and Live Diagnostics">
+        <div class="dock-bar">
+          <div class="dock-teaser">
+            <span class="dock-tag">GES-85</span>
+            <span>8-Bit Live AI System &middot; Instruction Booklet</span>
+          </div>
+          <nav class="dock-links" aria-label="Project Links">
+            <a
+              id="article-guide-link"
+              href="../"
+            >
+              Article &amp; 1985 NES &nearr;
+            </a>
+            <a
+              id="nes-launcher-link"
+              href="../nes/launcher/"
+            >
+              NES Launcher &nearr;
+            </a>
+            <a
+              href="https://github.com/mars-llm/super-giovanni-llm"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              GitHub &nearr;
+            </a>
+          </nav>
+        </div>
+
+        <!-- Context-Sensitive Help Callout 5 -->
+        <div class="help-callout help-callout-booklet" role="note">
+          <span class="help-pin">5</span>
+          <span><strong>Instruction Booklet:</strong> Expand Live Telemetry or the 3-tab Technical Manual for architecture, full M4 training history, runtime benchmarks, and direct GitHub source links.</span>
+        </div>
+
+        <!-- Drawer 1: Live Telemetry (Collapsed by Default, 1 Click) -->
+        <details class="dock-drawer">
+          <summary>
+            <span class="drawer-title">
+              <span class="drawer-pip pip-red" aria-hidden="true"></span>
+              LIVE TELEMETRY
+            </span>
+            <span class="drawer-meta">Real-time chunk, pace, WASM latency &amp; RAM readout</span>
+          </summary>
+          <div class="drawer-body-tele">
+            <div class="telemetry-strip" role="region" aria-label="Live Hardware Telemetry">
+              <div class="tele-cell">
+                <span class="tele-label">MAX / BEST CHK</span>
+                <span id="stat-chunk" class="tele-value">#0 / #0</span>
+              </div>
+              <div class="tele-cell">
+                <span class="tele-label">STOMPS / COINS</span>
+                <span id="stat-combat" class="tele-value">0 / 0</span>
+              </div>
+              <div class="tele-cell">
+                <span class="tele-label">PACE / STREAK</span>
+                <span id="stat-pace" class="tele-value">0.0 m/s &middot; 0 chk</span>
+              </div>
+              <div class="tele-cell">
+                <span class="tele-label">WASM AVG / P95</span>
+                <span id="stat-infer" class="tele-value">0.0 / 0.0 ms</span>
+              </div>
+              <div class="tele-cell">
+                <span class="tele-label">THROUGHPUT</span>
+                <span id="stat-throughput" class="tele-value">&mdash;</span>
+              </div>
+              <div class="tele-cell">
+                <span class="tele-label">RETRIES / RAM</span>
+                <span id="stat-health" class="tele-value">0 &middot; 1 chk</span>
+              </div>
+            </div>
+          </div>
+        </details>
+
+        <!-- Drawer 2: 3-Tab Technical Manual & Direct GitHub Source Backlinks (Collapsed by Default) -->
+        <details class="dock-drawer">
+          <summary>
+            <span class="drawer-title">
+              <span class="drawer-pip pip-black" aria-hidden="true"></span>
+              FULL MODEL CARD &amp; BENCHMARKS
+            </span>
+            <span class="drawer-meta">3 tabs: Model &amp; I/O &middot; Training &amp; Evolution &middot; Runtime &amp; Sources</span>
+          </summary>
+
+          <article class="manual-sheet" aria-labelledby="model-card-heading">
+            <header class="manual-masthead">
+              <div>
+                <p class="manual-kicker">INSTRUCTION BOOKLET // GES-85</p>
+                <h2 id="model-card-heading">ConditionedTileVAE <code>c24_b64</code> QAT-INT4</h2>
+              </div>
+              <div class="playability-seal" aria-label="Verified Playability Seal: 1,000 Chunks, 0 Broken Pipes">
+                <span class="seal-ring">
+                  <span class="seal-top">VERIFIED PLAYABILITY SEAL</span>
+                  <span class="seal-main">1,000 CHUNKS</span>
+                  <span class="seal-sub">0 BROKEN PIPES &middot; 100% ORIGINAL</span>
+                </span>
+              </div>
+            </header>
+
+            <!-- Razor-Clean 3-Tab Switcher -->
+            <div class="manual-tabs" role="tablist" aria-label="Technical Manual Sections">
+              <button
+                id="tab-btn-model"
+                type="button"
+                role="tab"
+                class="manual-tab is-active"
+                aria-selected="true"
+                aria-controls="tab-panel-model"
+                data-tab="model"
+              >
+                <span class="tab-idx">01</span> MODEL &amp; I/O
+              </button>
+              <button
+                id="tab-btn-training"
+                type="button"
+                role="tab"
+                class="manual-tab"
+                aria-selected="false"
+                aria-controls="tab-panel-training"
+                data-tab="training"
+              >
+                <span class="tab-idx">02</span> TRAINING &amp; EVOLUTION
+              </button>
+              <button
+                id="tab-btn-runtime"
+                type="button"
+                role="tab"
+                class="manual-tab"
+                aria-selected="false"
+                aria-controls="tab-panel-runtime"
+                data-tab="runtime"
+              >
+                <span class="tab-idx">03</span> RUNTIME &amp; SOURCES
+              </button>
+            </div>
+
+            <!-- TAB 1: MODEL & I/O -->
+            <div id="tab-panel-model" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-model">
+              <div class="spec-ledger" aria-label="Model Core Specs">
+                <div class="spec-cell spec-highlight">
+                  <span class="spec-val">98.4 KiB</span>
+                  <span class="spec-key">Micro-WASM AI Total</span>
+                  <span class="spec-sub">6.9 KiB C99 SIMD + 91.5 KiB INT4</span>
+                </div>
+                <div class="spec-cell">
+                  <span class="spec-val">100.0%</span>
+                  <span class="spec-key">Exact QAT Parity</span>
+                  <span class="spec-sub">0.068 ms V8 WASM (14.6k chk/s)</span>
+                </div>
+                <div class="spec-cell">
+                  <span class="spec-val">169,794</span>
+                  <span class="spec-key">Trainable Params</span>
+                  <span class="spec-sub">14 &times; 32 grid &middot; 10 tile classes</span>
+                </div>
+                <div class="spec-cell">
+                  <span class="spec-val">71 px</span>
+                  <span class="spec-key">60-Hz Jump Peak</span>
+                  <span class="spec-sub">4.44 tiles (74 px cont.) vs. 4-tile pipe</span>
+                </div>
+              </div>
+
+              <figure class="arch-figure">
+                <img
+                  src="./nn_architecture.webp"
+                  alt="Layer-by-layer neural network diagram of the 169,794-parameter ConditionedTileDecoder (c24_b64)"
+                  width="1352"
+                  height="816"
+                  loading="lazy"
+                  decoding="async"
+                  class="arch-img"
+                />
+              </figure>
+
+              <div class="manual-grid">
+                <section class="manual-section">
+                  <h3><span class="sec-num">I/O</span> MICRO-WASM ABI &amp; 10-TILE VOCAB</h3>
+                  <dl class="spec-dl">
+                    <div>
+                      <dt>Live Micro-WASM</dt>
+                      <dd>
+                        <code>z: float32[32]</code> &middot;
+                        <code>prev_edge_ids: uint8[32]</code> (sparse IDs in <code>0..9</code>) &middot;
+                        <code>difficulty: float32</code> in <code>[0, 1]</code> &rarr;
+                        fused argmax <code>out_tiles: uint8[448]</code> (<code>14&times;32</code>) + 16-byte neural telemetry (<code>uint32[4]</code>: <code>FC0</code>, <code>D1</code>, margin, hash) inside <code>18,832 B</code> scratch.
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>ONNX Reference</dt>
+                      <dd><code>models/giovanni_chunk_decoder.onnx</code> (<code>456 KiB</code>, BN-folded): dense <code>prev_edge: float32[B, 10, 16, 2]</code> &rarr; <code>logits: float32[B, 10, 16, 32]</code> (no telemetry).</dd>
+                    </div>
+                  </dl>
+                  <div class="tile-vocab" aria-label="10-Class Tile Vocabulary">
+                    <span class="tile-chip"><code>-</code> Sky</span>
+                    <span class="tile-chip"><code>X</code> Ground</span>
+                    <span class="tile-chip"><code>S</code> Brick</span>
+                    <span class="tile-chip"><code>?</code> Question</span>
+                    <span class="tile-chip"><code>Q</code> Hard</span>
+                    <span class="tile-chip"><code>&lt;</code> Pipe TL</span>
+                    <span class="tile-chip"><code>&gt;</code> Pipe TR</span>
+                    <span class="tile-chip"><code>[</code> Pipe BL</span>
+                    <span class="tile-chip"><code>]</code> Pipe BR</span>
+                    <span class="tile-chip"><code>o</code> Coin</span>
+                  </div>
+                </section>
+
+                <section class="manual-section">
+                  <h3><span class="sec-num">SAFE</span> JUMP-ARC PHYSICS GUARDRAIL</h3>
+                  <dl class="spec-dl">
+                    <div>
+                      <dt>Jump Arc</dt>
+                      <dd>60-Hz discrete peak <code>71.0 px</code> (<code>4.44</code> tiles; continuous <code>74.0 px</code> at <code>v0 = -365</code>, <code>g = 900</code>).</dd>
+                    </div>
+                    <div>
+                      <dt>Limits</dt>
+                      <dd>Max pipe <code>4</code> tiles (<code>64 px</code>), max sheer step-up <code>3</code> tiles (<code>48 px</code>), max pit <code>3</code> tiles (<code>48 px</code>).</dd>
+                    </div>
+                    <div>
+                      <dt>Guarantee</dt>
+                      <dd>Full 2-row-clearance kinematic reachability check + seam repair + bounded retries = <code>0</code> broken pipes, <code>0</code> validation failures.</dd>
+                    </div>
+                  </dl>
+                </section>
+              </div>
+
+              <div class="source-bar" aria-label="Model Source Files on GitHub">
+                <span class="source-bar-label">SOURCE CODE</span>
+                <a href="https://github.com/mars-llm/super-giovanni-llm/blob/main/src/wasm/giovanni_decoder.c" target="_blank" rel="noopener noreferrer" class="source-chip"><code>src/wasm/giovanni_decoder.c</code> &nearr;</a>
+                <a href="https://github.com/mars-llm/super-giovanni-llm/blob/main/src/export_micro_wasm.py" target="_blank" rel="noopener noreferrer" class="source-chip"><code>src/export_micro_wasm.py</code> &nearr;</a>
+                <a href="https://github.com/mars-llm/super-giovanni-llm/blob/main/src/conditioned_tile_vae.py" target="_blank" rel="noopener noreferrer" class="source-chip"><code>src/conditioned_tile_vae.py</code> &nearr;</a>
+                <a href="https://github.com/mars-llm/super-giovanni-llm/blob/main/web/src/ai/levelWorker.ts" target="_blank" rel="noopener noreferrer" class="source-chip"><code>web/src/ai/levelWorker.ts</code> &nearr;</a>
+                <a href="https://github.com/mars-llm/super-giovanni-llm/blob/main/web/src/ai/validator.ts" target="_blank" rel="noopener noreferrer" class="source-chip"><code>web/src/ai/validator.ts</code> &nearr;</a>
+              </div>
+            </div>
+
+            <!-- TAB 2: TRAINING & EVOLUTION -->
+            <div id="tab-panel-training" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-training" hidden>
+              <div class="env-strip">
+                <span class="env-tag">APPLE M4 MPS</span>
+                <span>32 GB Unified RAM &middot; Python 3.14 &middot; PyTorch 2.16 &middot; 100% Original Datasets &middot; 0 Copyrighted Assets</span>
+              </div>
+
+              <div class="table-wrap">
+                <table class="spec-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Experiment Run</th>
+                      <th scope="col">Representation &amp; Data</th>
+                      <th scope="col">Train Time</th>
+                      <th scope="col">Key Metric</th>
+                      <th scope="col">Playable Outcome</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td><strong>Pixel-DCGAN Run 1</strong></td>
+                      <td>RGB Baseline (341 colors)</td>
+                      <td>37m 49s</td>
+                      <td>Top-50 reward <code>0.815</code></td>
+                      <td>Noisy pixels, unplayable</td>
+                    </tr>
+                    <tr>
+                      <td><strong>Pixel-DCGAN Run 2</strong></td>
+                      <td>Blue Overworld + TTUR</td>
+                      <td>1h 42m</td>
+                      <td>Top-50 reward <code>0.866</code></td>
+                      <td>Cleaner sky, unplayable</td>
+                    </tr>
+                    <tr>
+                      <td><strong>Pixel-DCGAN Run 3</strong></td>
+                      <td>NEAREST 11 colors + PatchGAN + Refine</td>
+                      <td>1h 59m</td>
+                      <td>Reward <code>0.9045</code> (<code>D:1.098 / G:0.722</code>)</td>
+                      <td>Sharp art, still RGB-only</td>
+                    </tr>
+                    <tr>
+                      <td><strong>Tile-Space VAE</strong></td>
+                      <td><code>data/giovanni_public/</code> (60 ep, original)</td>
+                      <td><strong>49.3s</strong></td>
+                      <td><strong>16/16</strong> val playable</td>
+                      <td>Discrete tiles, no seams</td>
+                    </tr>
+                    <tr class="is-active-model">
+                      <td><strong>Conditioned Tile-VAE c24_b64 QAT-INT4</strong> <span class="live-stamp">LIVE</span></td>
+                      <td><code>data/giovanni_pro/</code> (180 levels, 11,340 seams, 120 ep + 45 ep QAT)</td>
+                      <td><strong>~6 min</strong> (2.7m + 3.5m)</td>
+                      <td><strong>99.8%</strong> first-try &middot; <strong>0</strong> broken pipes</td>
+                      <td><strong>98.4 KiB zero-dep browser streaming</strong></td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <div class="source-bar" aria-label="Training Source Files on GitHub">
+                <span class="source-bar-label">SOURCE CODE</span>
+                <a href="https://github.com/mars-llm/super-giovanni-llm/blob/main/src/train_gan.py" target="_blank" rel="noopener noreferrer" class="source-chip"><code>src/train_gan.py</code> &nearr;</a>
+                <a href="https://github.com/mars-llm/super-giovanni-llm/blob/main/src/train_tile_vae.py" target="_blank" rel="noopener noreferrer" class="source-chip"><code>src/train_tile_vae.py</code> &nearr;</a>
+                <a href="https://github.com/mars-llm/super-giovanni-llm/blob/main/src/create_giovanni_dataset.py" target="_blank" rel="noopener noreferrer" class="source-chip"><code>src/create_giovanni_dataset.py</code> &nearr;</a>
+                <a href="https://github.com/mars-llm/super-giovanni-llm/blob/main/docs/ARTICLE_METRICS.md" target="_blank" rel="noopener noreferrer" class="source-chip"><code>docs/ARTICLE_METRICS.md</code> &nearr;</a>
+              </div>
+            </div>
+
+            <!-- TAB 3: RUNTIME & SOURCES -->
+            <div id="tab-panel-runtime" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-runtime" hidden>
+              <div class="spec-ledger" aria-label="Browser and Pipeline Runtime Metrics">
+                <div class="spec-cell spec-highlight">
+                  <span class="spec-val">0.068 ms</span>
+                  <span class="spec-key">Micro-WASM p50</span>
+                  <span class="spec-sub">~14,600 chk/s &middot; 128 KiB RAM</span>
+                </div>
+                <div class="spec-cell">
+                  <span class="spec-val">&lt; 10 ms</span>
+                  <span class="spec-key">WASM Worker Boot</span>
+                  <span class="spec-sub">6.9 KiB kernel + 91.5 KiB cached</span>
+                </div>
+                <div class="spec-cell">
+                  <span class="spec-val">120Hz+</span>
+                  <span class="spec-key">Interpolated Render</span>
+                  <span class="spec-sub">0.3 ms canvas &middot; 4-ch Chiptune</span>
+                </div>
+                <div class="spec-cell">
+                  <span class="spec-val">0.934s / 40 KiB</span>
+                  <span class="spec-key">Emulated 1985 6502</span>
+                  <span class="spec-sub">1,963 B RAM &middot; 0 MUL &middot; 100% parity</span>
+                </div>
+              </div>
+
+              <div class="marathon-band">
+                <div class="marathon-title">
+                  <span class="marathon-tag">1,000-CHUNK MARATHON</span>
+                  <span><code>32,000</code> tiles &middot; 999 seams (98.4 KiB QAT-INT4 Micro-WASM)</span>
+                </div>
+                <div class="marathon-stats">
+                  <span><strong>99.8%</strong> First-Try (2 retried &middot; 0 fallback)</span>
+                  <span><strong>0</strong> Broken Pipes</span>
+                  <span><strong>100.0%</strong> Unique</span>
+                  <span><strong>0.09 &rarr; 0.29 &rarr; 0.45</strong> Monotonic Difficulty</span>
+                </div>
+              </div>
+
+              <div class="table-wrap">
+                <table class="spec-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Variant</th>
+                      <th scope="col">Total Size</th>
+                      <th scope="col">Parity vs FP32</th>
+                      <th scope="col">Speed (p50 / p99)</th>
+                      <th scope="col">First-Try (1,000)</th>
+                      <th scope="col">Unique</th>
+                      <th scope="col">Difficulty 0.1 &rarr; 0.9</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td><code>c48_fp32</code> (ONNX)</td>
+                      <td>3.60 MiB</td>
+                      <td>100.00%</td>
+                      <td>0.19 / 0.31 ms (CPU)</td>
+                      <td>88.6%</td>
+                      <td>93.4%</td>
+                      <td>0.09 &rarr; 0.32 &rarr; 0.45</td>
+                    </tr>
+                    <tr>
+                      <td><code>c32_int8</code> (ONNX)</td>
+                      <td>1.02 MiB</td>
+                      <td>99.78%</td>
+                      <td>0.11 / 0.18 ms (CPU)</td>
+                      <td>93.3%</td>
+                      <td>96.8%</td>
+                      <td>0.09 &rarr; 0.28 &rarr; 0.45</td>
+                    </tr>
+                    <tr>
+                      <td><code>c24_b64_int8</code> (ONNX)</td>
+                      <td>456 KiB (+14.8 MiB ORT)</td>
+                      <td>99.73%</td>
+                      <td>0.05 / 0.06 ms CPU (~1.5 ms ORT WASM)</td>
+                      <td>89.9%</td>
+                      <td>93.7%</td>
+                      <td>0.10 &rarr; 0.29 &rarr; 0.45</td>
+                    </tr>
+                    <tr>
+                      <td><code>c24_b64</code> Full-INT8 (v1 μWASM)</td>
+                      <td>181 KiB (9.2+172 KiB)</td>
+                      <td>99.77%</td>
+                      <td>0.19 / 0.25 ms (V8)</td>
+                      <td>99.0% (8 ret &middot; 2 fb)</td>
+                      <td>99.9%</td>
+                      <td>0.09 &rarr; 0.29 &rarr; 0.44</td>
+                    </tr>
+                    <tr class="is-active-model">
+                      <td><code>c24_b64</code> <strong>QAT-INT4 μWASM</strong> <span class="live-stamp">LIVE</span></td>
+                      <td><strong>98.4 KiB</strong> (6.9+91.5 KiB)</td>
+                      <td><strong>100.0%</strong> (QAT)</td>
+                      <td><strong>0.068 / 0.20 ms (V8)</strong></td>
+                      <td><strong>99.8%</strong> (2 ret &middot; 0 fb)</td>
+                      <td><strong>100.0%</strong></td>
+                      <td><strong>0.09 &rarr; 0.29 &rarr; 0.45</strong></td>
+                    </tr>
+                    <tr>
+                      <td><code>c16_b48_int8</code> (ONNX)</td>
+                      <td>222 KiB</td>
+                      <td>99.71%</td>
+                      <td>0.04 / 0.04 ms (CPU)</td>
+                      <td>87.7%</td>
+                      <td>95.1%</td>
+                      <td>0.10 &rarr; 0.23 &rarr; 0.46</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <div class="source-bar" aria-label="Runtime and Benchmark Source Files on GitHub">
+                <span class="source-bar-label">SOURCE &amp; DOCS</span>
+                <a href="https://github.com/mars-llm/super-giovanni-llm/blob/main/src/benchmark_cartridge_scale.py" target="_blank" rel="noopener noreferrer" class="source-chip"><code>src/benchmark_cartridge_scale.py</code> &nearr;</a>
+                <a href="https://github.com/mars-llm/super-giovanni-llm/blob/main/nes/build_nes6502_rom.py" target="_blank" rel="noopener noreferrer" class="source-chip"><code>nes/build_nes6502_rom.py</code> &nearr;</a>
+                <a href="https://github.com/mars-llm/super-giovanni-llm/blob/main/nes/README.md" target="_blank" rel="noopener noreferrer" class="source-chip"><code>nes/README.md</code> &nearr;</a>
+                <a href="https://github.com/mars-llm/super-giovanni-llm/blob/main/scripts/verify_from_scratch.sh" target="_blank" rel="noopener noreferrer" class="source-chip"><code>scripts/verify_from_scratch.sh</code> &nearr;</a>
+                <a href="https://github.com/mars-llm/super-giovanni-llm/blob/main/docs/M4_BENCHMARKS.md" target="_blank" rel="noopener noreferrer" class="source-chip"><code>docs/M4_BENCHMARKS.md</code> &nearr;</a>
+              </div>
+            </div>
+          </article>
+        </details>
+      </section>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

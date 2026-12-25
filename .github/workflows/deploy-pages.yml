@@ -1,0 +1,103 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Marsmensch <marsmensch+928334@users.noreply.github.com>
+
+name: Deploy Endless Super Giovanni to GitHub Pages
+
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install build dependencies
+        working-directory: web
+        run: npm ci
+
+      - name: Build production bundle
+        working-directory: web
+        run: npm run build
+
+      - name: Verify shipped Micro-WASM and TS validator
+        working-directory: web
+        run: |
+          ./node_modules/.bin/esbuild src/ai/validator.ts --bundle --format=cjs --outfile=/tmp/ci_val.cjs
+          node -e '
+            const fs = require("fs");
+            const { enforceSeamSafety, isStitchedPlayable, makeSafeFlatChunk } = require("/tmp/ci_val.cjs");
+            const wasm = fs.readFileSync("dist/models/giovanni_decoder.wasm");
+            const weights = fs.readFileSync("dist/models/giovanni_weights_q4.bin");
+            if (!WebAssembly.validate(wasm)) throw new Error("Invalid WASM binary");
+            if (weights.length !== 93728 || weights.subarray(0, 4).toString("ascii") !== "GIO4") throw new Error("Invalid GIO4 weights");
+            const mem = new WebAssembly.Memory({ initial: 2, maximum: 2 });
+            const inst = new WebAssembly.Instance(new WebAssembly.Module(wasm), {
+              env: { __linear_memory: mem, __indirect_function_table: new WebAssembly.Table({ initial: 0, element: "anyfunc" }) }
+            });
+            const u8 = new Uint8Array(mem.buffer), f32 = new Float32Array(mem.buffer);
+            u8.set(weights, 4096);
+            for (let i = 0; i < 32; i++) f32[(123280 >> 2) + i] = ((i % 5) - 2) * 0.35;
+            u8.fill(0, 123408, 123440); u8.fill(1, 123436, 123440);
+            const rc = inst.exports.infer_chunk(123280, 123408, 0.5, 4096, weights.length, 104448, 18832, 123456);
+            if (rc !== 0) throw new Error("infer_chunk failed: rc=" + rc);
+            const prev = makeSafeFlatChunk();
+            const rep = enforceSeamSafety(prev, u8.slice(123456, 123456 + 448));
+            if (!isStitchedPlayable(prev, rep)) throw new Error("Generated CI chunk failed playability");
+            console.log("CI Micro-WASM and validator OK:", wasm.length, "+", weights.length, "B");
+          '
+
+      - name: Stage unified GitHub Pages site (1985 NES Demo + Article + Launcher + Browser Prototype)
+        run: |
+          bash scripts/stage_pages.sh _site
+          node -e '
+            const fs = require("fs");
+            const root = fs.readFileSync("_site/index.html", "utf8");
+            const play = fs.readFileSync("_site/play/index.html", "utf8");
+            const wasm = fs.readFileSync("_site/nes/launcher/nes6502_web.wasm");
+            const nrom = fs.readFileSync("_site/nes/super_giovanni_1985_nrom40k.nes");
+            const unrom = fs.readFileSync("_site/nes/super_giovanni_1986_unrom128k.nes");
+            if (!root.includes("./nes/launcher/") || !root.includes("./play/") || !root.includes("./assets/fig11_nes6502_ppu_proof.png")) {
+              throw new Error("Root Demo+Article page missing expected links or figures");
+            }
+            if (!play.includes("Endless Super Giovanni")) throw new Error("Browser Prototype page missing expected title");
+            if (!WebAssembly.validate(wasm)) throw new Error("Invalid NES launcher WASM");
+            if (nrom.length !== 40976 || nrom.subarray(0, 4).toString("binary") !== "NES\x1a") throw new Error("Invalid NROM .nes");
+            if (unrom.length !== 131088 || unrom.subarray(0, 4).toString("binary") !== "NES\x1a") throw new Error("Invalid UNROM .nes");
+            console.log("CI unified Pages artifacts OK: root", root.length, "B + play", play.length, "B +", wasm.length, "B wasm +", nrom.length, "B NROM +", unrom.length, "B UNROM");
+          '
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
+        with:
+          path: _site
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4

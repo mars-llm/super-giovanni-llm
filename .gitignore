@@ -1,0 +1,73 @@
+# Python
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+
+# Environment overrides and secret material
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+*.jks
+
+# Logs, temporary files, and OS clutter
+.DS_Store
+Thumbs.db
+*.log
+*.tmp
+*.bak
+*.swp
+*~
+
+# IDE and editor directories
+.vscode/
+.idea/
+*.sublime-*
+
+# Local agent state
+.state/
+
+# Coverage and generic build outputs
+coverage/
+build/
+out/
+
+# Compiled local C binaries and object files
+nes/nes6502_emu
+nes/test_nes_hardware_strict
+*.o
+*.out
+
+# Generated self-contained HTML article copy (Base64 duplicate of docs/assets/)
+docs/article/review_full_article.html
+
+# Training data (NEVER commit copyrighted or raw datasets)
+data/raw/
+data/train*
+!data/train/
+data/train/*
+!data/train/.gitkeep
+!data/giovanni_public/
+data/MANIFEST.local.md
+data/preview_*.png
+
+# Model checkpoints and generated outputs
+checkpoints/*
+!checkpoints/.gitkeep
+generated/*
+!generated/.gitkeep
+
+# Browser app build and dependencies
+web/node_modules/
+web/dist/
+_site/

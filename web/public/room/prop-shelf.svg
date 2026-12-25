@@ -1,0 +1,103 @@
+<svg class="prop-shelf" viewBox="0 0 226 164" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="shWood" x1="0" y1="108" x2="0" y2="125" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#8b5934" />
+              <stop offset="24%" stop-color="#6b4123" />
+              <stop offset="82%" stop-color="#4d2d16" />
+              <stop offset="100%" stop-color="#331c0d" />
+            </linearGradient>
+            <linearGradient id="potGrad" x1="28" y1="0" x2="72" y2="0" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#9e4827" />
+              <stop offset="32%" stop-color="#d47246" />
+              <stop offset="56%" stop-color="#c25e36" />
+              <stop offset="100%" stop-color="#6e2e16" />
+            </linearGradient>
+            <linearGradient id="canGrad" x1="178" y1="0" x2="206" y2="0" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#8f1804" />
+              <stop offset="28%" stop-color="#e83214" />
+              <stop offset="46%" stop-color="#ff6b4a" />
+              <stop offset="76%" stop-color="#c92208" />
+              <stop offset="100%" stop-color="#781304" />
+            </linearGradient>
+          </defs>
+          <!-- Soft Cast Shadows on Wood Wall -->
+          <polygon points="16,125 218,125 222,146 22,146" fill="#1a0d05" opacity="0.34" />
+          <polygon points="34,125 50,125 36,154 30,154" fill="#180b04" opacity="0.4" />
+          <polygon points="184,125 200,125 198,154 190,154" fill="#180b04" opacity="0.4" />
+
+          <!-- Lush Ceramic-Potted 1980s Houseplant -->
+          <g>
+            <!-- Back Shadow Leaves -->
+            <path d="M50 68 C32 48 24 24 38 14 C50 22 54 44 52 68 Z" fill="#184724" />
+            <path d="M52 68 C60 40 76 20 88 26 C88 42 70 58 55 68 Z" fill="#1b5228" />
+            <!-- Mid-Tone Arching Leaves -->
+            <path d="M46 70 C24 62 12 46 18 32 C34 32 44 48 49 70 Z" fill="#286e37" />
+            <path d="M54 70 C74 58 88 44 82 32 C68 34 58 50 53 70 Z" fill="#2d7a3d" />
+            <path d="M50 68 C44 44 48 16 58 10 C68 22 64 48 54 68 Z" fill="#358c44" />
+            <!-- Sunlit Front Leaves & Delicate Veins -->
+            <path d="M48 72 C34 66 28 54 34 44 C44 46 49 58 51 72 Z" fill="#4fa857" />
+            <path d="M53 72 C66 64 74 52 68 42 C58 46 54 58 52 72 Z" fill="#479c4f" />
+            <path d="M36 22 C44 38 48 54 50 68 M57 17 C57 36 54 52 52 68 M78 36 C68 48 60 58 54 68" stroke="#7cd47e" stroke-width="1" opacity="0.6" />
+            <!-- Glazed Terracotta Planter -->
+            <ellipse cx="50" cy="71" rx="21" ry="4" fill="#362216" />
+            <path d="M28 71 H72 L66 108 H34 Z" fill="url(#potGrad)" />
+            <rect x="25" y="67" width="50" height="7" rx="2" fill="url(#potGrad)" />
+            <rect x="30" y="83" width="40" height="5" fill="#f0e4cc" opacity="0.88" />
+            <rect x="31" y="90" width="38" height="2" fill="#2a403d" opacity="0.65" />
+            <rect x="27" y="68" width="46" height="1.5" fill="#f7b792" opacity="0.55" />
+          </g>
+
+          <!-- Detailed 1985 VHS Slipcases (2 Upright + 1 Casually Leaning) -->
+          <g>
+            <!-- VHS 1: Dark Charcoal + Red Spine -->
+            <rect x="96" y="40" width="21" height="68" rx="1.5" fill="#22242a" />
+            <rect x="97" y="40" width="3" height="68" fill="#3a3d46" opacity="0.7" />
+            <rect x="99" y="46" width="15" height="36" rx="1" fill="#f0ece0" />
+            <rect x="99" y="46" width="15" height="8" fill="#d82800" />
+            <rect x="102" y="59" width="9" height="2.2" fill="#18191c" />
+            <rect x="102" y="64" width="6" height="2" fill="#5e6068" />
+            <rect x="102" y="74" width="9" height="3" fill="#d82800" opacity="0.8" />
+            <rect x="101" y="90" width="11" height="10" rx="1" fill="#141518" stroke="#454852" stroke-width="1" />
+
+            <!-- VHS 2: Cobalt / Gold Spine -->
+            <rect x="119" y="44" width="20" height="64" rx="1.5" fill="#1d2c4d" />
+            <rect x="120" y="44" width="2.5" height="64" fill="#3b548a" opacity="0.6" />
+            <rect x="122" y="50" width="14" height="34" rx="1" fill="#f2b705" />
+            <rect x="122" y="50" width="14" height="6" fill="#141517" />
+            <rect x="124" y="61" width="10" height="2.5" fill="#141517" />
+            <rect x="124" y="66" width="7" height="2" fill="#5e4304" />
+            <rect x="124" y="90" width="10" height="10" rx="1" fill="#121c33" stroke="#536da6" stroke-width="1" />
+
+            <!-- VHS 3: Gently Leaning Cassette -->
+            <g transform="rotate(-11 151 108)">
+              <rect x="142" y="46" width="19" height="62" rx="1.5" fill="#2c2a29" />
+              <rect x="145" y="52" width="13" height="32" rx="1" fill="#ece8dc" />
+              <polygon points="145,52 158,52 158,64 145,70" fill="#23806e" />
+              <rect x="147" y="73" width="9" height="2.2" fill="#1c1d20" />
+              <rect x="147" y="92" width="9" height="9" rx="1" fill="#17181b" />
+            </g>
+          </g>
+
+          <!-- Classic 1985 Retro Aluminum Soda Can -->
+          <g>
+            <ellipse cx="192" cy="108" rx="13" ry="2.5" fill="#1b0e06" opacity="0.5" />
+            <rect x="178" y="65" width="28" height="43" rx="3" fill="url(#canGrad)" />
+            <path d="M178 82 Q192 76 206 82 V90 Q192 84 178 90 Z" fill="#f7f4ec" opacity="0.95" />
+            <path d="M178 89 Q192 83 206 89 V92 Q192 86 178 92 Z" fill="#f0b400" opacity="0.9" />
+            <path d="M180 65 L183 61 H201 L204 65 Z" fill="#cfd3db" />
+            <ellipse cx="192" cy="61" rx="9" ry="1.8" fill="#eef0f4" />
+            <rect x="184" y="67" width="3" height="38" fill="#ffffff" opacity="0.22" />
+          </g>
+
+          <!-- Solid Walnut Shelf Plank & Chamfered Corbel Brackets -->
+          <rect x="8" y="108" width="210" height="17" rx="1.5" fill="url(#shWood)" />
+          <rect x="9" y="108" width="208" height="2.5" fill="#a87349" opacity="0.7" />
+          <rect x="8" y="123" width="210" height="2" fill="#241309" />
+          <!-- Left & Right Walnut Brackets -->
+          <path d="M26 125 H46 L26 151 Z" fill="#462814" />
+          <path d="M26 125 H30 V146 L26 151 Z" fill="#6b4123" />
+          <circle cx="32" cy="132" r="1.5" fill="#c99f4c" />
+          <path d="M180 125 H200 V151 L180 125 Z" fill="#462814" />
+          <path d="M196 125 H200 V151 L196 146 Z" fill="#2c170b" />
+          <circle cx="194" cy="132" r="1.5" fill="#c99f4c" />
+        </svg>

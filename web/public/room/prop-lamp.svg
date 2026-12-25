@@ -1,0 +1,72 @@
+<svg class="prop-lamp" viewBox="0 0 164 268" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <radialGradient id="lampHalo" cx="82" cy="86" r="80" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#ffe2a3" stop-opacity="0.32" />
+              <stop offset="55%" stop-color="#ffbf66" stop-opacity="0.1" />
+              <stop offset="100%" stop-color="#ffbf66" stop-opacity="0" />
+            </radialGradient>
+            <linearGradient id="lampCone" x1="82" y1="114" x2="82" y2="262" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#ffe5aa" stop-opacity="0.34" />
+              <stop offset="58%" stop-color="#ffca75" stop-opacity="0.09" />
+              <stop offset="100%" stop-color="#ffca75" stop-opacity="0" />
+            </linearGradient>
+            <linearGradient id="shadeLit" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#f2dfb4" />
+              <stop offset="72%" stop-color="#ecd29a" />
+              <stop offset="100%" stop-color="#fff0c8" />
+            </linearGradient>
+            <linearGradient id="shadeMid" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#d6b87c" />
+              <stop offset="80%" stop-color="#c9a564" />
+              <stop offset="100%" stop-color="#dfc185" />
+            </linearGradient>
+            <linearGradient id="brassCol" x1="74" y1="0" x2="90" y2="0" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#5e3e12" />
+              <stop offset="28%" stop-color="#d4a64a" />
+              <stop offset="48%" stop-color="#fff0b5" />
+              <stop offset="74%" stop-color="#a87924" />
+              <stop offset="100%" stop-color="#4e320d" />
+            </linearGradient>
+            <linearGradient id="brassBase" x1="40" y1="0" x2="124" y2="0" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#583a10" />
+              <stop offset="26%" stop-color="#cfa044" />
+              <stop offset="44%" stop-color="#fbe9a6" />
+              <stop offset="72%" stop-color="#9e7120" />
+              <stop offset="100%" stop-color="#472d0b" />
+            </linearGradient>
+          </defs>
+          <!-- Warm Ambient Tungsten Halo & Downward Spill -->
+          <circle cx="82" cy="86" r="80" fill="url(#lampHalo)" />
+          <polygon points="30,114 134,114 160,264 4,264" fill="url(#lampCone)" />
+          <!-- Soft Base Contact Shadow -->
+          <ellipse cx="85" cy="256" rx="45" ry="7" fill="#180c04" opacity="0.58" />
+          <!-- Turned Brass Finial -->
+          <rect x="79" y="29" width="6" height="7" fill="url(#brassCol)" />
+          <circle cx="82" cy="24" r="5.5" fill="url(#brassCol)" />
+          <circle cx="80.5" cy="22.5" r="1.6" fill="#fff7d6" opacity="0.85" />
+          <!-- Pleated Linen Lampshade Silhouette -->
+          <polygon points="44,36 120,36 140,114 24,114" fill="url(#shadeMid)" />
+          <!-- Alternating Shaded Linen Pleats -->
+          <polygon points="44,36 52,36 37,114 24,114" fill="url(#shadeLit)" />
+          <polygon points="59,36 67,36 59,114 48,114" fill="url(#shadeLit)" />
+          <polygon points="75,36 84,36 82,114 71,114" fill="url(#shadeLit)" />
+          <polygon points="92,36 101,36 105,114 94,114" fill="url(#shadeLit)" />
+          <polygon points="109,36 117,36 127,114 117,114" fill="url(#shadeLit)" />
+          <!-- Subtle Pleat Crease Lines -->
+          <path d="M52 36 L37 114 M67 36 L59 114 M84 36 L82 114 M101 36 L105 114 M117 36 L127 114" stroke="#99763c" stroke-width="1" opacity="0.55" />
+          <!-- Shade Top & Bottom Woven Trim Bands + Warm Underside Glow -->
+          <rect x="43" y="34" width="78" height="4" rx="1.5" fill="#9c7538" />
+          <rect x="23" y="111" width="118" height="4.5" rx="1.5" fill="#9c7538" />
+          <ellipse cx="82" cy="116" rx="52" ry="3.5" fill="#fff5cc" opacity="0.85" />
+          <!-- Delicate Brass Pull Chain -->
+          <line x1="98" y1="115" x2="98" y2="146" stroke="#d4a94e" stroke-width="1.4" stroke-dasharray="2 2" />
+          <ellipse cx="98" cy="149" rx="2.8" ry="4" fill="url(#brassCol)" />
+          <!-- Sculpted Brass Neck, Decorative Collar & Weighted Pedestal -->
+          <rect x="75" y="116" width="14" height="10" rx="2" fill="url(#brassCol)" />
+          <rect x="77" y="126" width="10" height="92" fill="url(#brassCol)" />
+          <ellipse cx="82" cy="176" rx="9" ry="5" fill="url(#brassCol)" />
+          <path d="M67 218 H97 L102 232 H62 Z" fill="url(#brassBase)" />
+          <path d="M48 232 H116 L124 252 H40 Z" fill="url(#brassBase)" />
+          <rect x="38" y="251" width="88" height="5" rx="2" fill="#4f330d" />
+          <rect x="44" y="233" width="76" height="1.5" fill="#fff2bf" opacity="0.5" />
+        </svg>
