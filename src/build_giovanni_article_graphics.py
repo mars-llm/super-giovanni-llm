@@ -441,7 +441,7 @@ def build_fig11_nes6502_ppu() -> Path:
 
     y_row1 = bar_h + red_h + 24
     badge = "1985 NROM-256 · 40 KiB (MAPPER 0)"
-    spec = f"32,757 / 32,762 B PRG · 1,963 / 2,048 B RAM · {nrom_cyc/1789773.0:.3f} s RAW ({nrom_cyc:,} cyc) · 100% PARITY"
+    spec = f"32,745 / 32,762 B PRG · 1,963 / 2,048 B RAM · {nrom_cyc/1789773.0:.3f} s RAW ({nrom_cyc:,} cyc) · 100% PARITY"
     bb = draw.textbbox((0, 0), badge, font=f_row_badge)
     bw = (bb[2] - bb[0]) + 24
     draw.rectangle([pad_x, y_row1, pad_x + bw, y_row1 + 36], fill=(255, 115, 0), outline=(16, 16, 24), width=2)
@@ -457,7 +457,7 @@ def build_fig11_nes6502_ppu() -> Path:
     # Bottom footer strip
     fy = img_y + sh + 26
     draw.rectangle([pad_x, fy, W - pad_x, fy + foot_h], fill=(243, 237, 224), outline=(16, 16, 24), width=3)
-    foot_txt = "Unedited 256x240 Ricoh 2A03 + 2C02 captures (Stages 1-4 from $1985 + START timing · STG 03: Storm-Wyvern) · Faster 128 KiB 1986 UNROM (0.680 s) in launcher."
+    foot_txt = "Unedited 256x240 Ricoh 2A03 + 2C02 captures (Stages 1-4 from $1985 + START timing · STG 03: Neural FX Boss) · Faster 128 KiB 1986 UNROM (0.710 s) in launcher."
     fb = draw.textbbox((0, 0), foot_txt, font=f_foot)
     draw.text(((W - (fb[2] - fb[0])) // 2, fy + 19), foot_txt, font=f_foot, fill=(16, 16, 24))
 

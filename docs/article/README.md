@@ -1,6 +1,6 @@
-# Endless Super Giovanni — The 1985 Cartridge Challenge (X Article)
+# Endless Super Giovanni — The 1985 Cartridge Challenge
 
-Unified long-form English engineering article written for **X Articles** with the unmodified **1985 `40 KiB` `NROM-256` NES 6502 cartridge** (`0.961 s` background forge, `0` hardware multiplies, `1,963 / 2,048 B` stock RAM) as the default target — tracing every milestone from a 9.32M-parameter Pixel-GAN through the playable **`98.4 KiB` Micro-WASM browser prototype** down to bare 1985 6502 silicon (with the faster `128 KiB` 1986 `UNROM-128` cartridge linked as an alternative).
+Unified long-form English engineering article published on **GitHub Pages** alongside the live embedded **1985 `40 KiB` `NROM-256` NES 6502 cartridge** (`1.030 s` raw / `~1.05–1.10 s` background forge, `0` hardware multiplies, `1,963 / 2,048 B` stock RAM) — tracing every milestone from a `6.52M`-parameter Pixel-GAN (`9.32M` total with critic) through the playable **`98.4 KiB` Micro-WASM browser prototype** down to bare 1985 6502 silicon (with the faster `128 KiB` 1986 `UNROM-128` cartridge linked as an alternative).
 
 ## Canonical Article Files
 
@@ -9,7 +9,7 @@ Unified long-form English engineering article written for **X Articles** with th
 
 ## Unified 10-Figure Option C GES-85 Visual Suite (`docs/assets/`)
 
-- **FIG. 01** (`docs/assets/fig11_nes6502_ppu_proof.png`) — Unedited 1985 `40 KiB` NROM-256 (`0.961 s`) 2C02 PPU captures (primary target proof)
+- **FIG. 01** (`docs/assets/fig11_nes6502_ppu_proof.png`) — Unedited 1985 `40 KiB` NROM-256 (`1.030 s`) 2C02 PPU captures (primary target proof)
 - **FIG. 02** (`docs/assets/fig01_pixels_vs_tiles.png`) — Pixel Space (`49,152` RGB numbers) vs. NES-Native Tile Space (`448` discrete symbols)
 - **FIG. 03** (`docs/assets/public_dataset_preview.png`) — Original synthetic training strips (`data/giovanni_public/`)
 - **FIG. 04** (`docs/assets/tile_vae_multibiome.png`) — Four pixel-exact 8-bit biomes rendered live from the trained tile decoder

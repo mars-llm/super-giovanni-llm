@@ -17,16 +17,28 @@ All ONNX variants were trained on the 100% original `data/giovanni_pro/` dataset
 
 ## 2. 1,000-Chunk & 2,000-Chunk Endless Marathons (`14 × 32,000` / `64,000` Tiles) & Difficulty Control
 
+> **Validator note:** Rows 1–7 below record the historical sweep produced by `src/benchmark_m4_pro.py` and `src/benchmark_cartridge_scale.py` under the earlier validator. Row 8 records the shipped `Micro-WASM v2` under the current stricter 2-row-clearance + virtual-exit BFS validator. For a strictly **like-for-like same-validator** comparison (including raw pre-repair metrics and a row-wise random noise baseline), run `./venv/bin/python src/benchmark_baselines.py` (summary in Section 2B below).
+
 | Variant | First-Try Playable | Retried / Attempts *(in 1,000)* | Fallbacks | Broken Pipes | Unique Chunks | Difficulty `0.1 → 0.5 → 0.9` |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| **c48_fp32** | **`88.6%`** | `47` (`50` tries) | `67` | **`0`** | **`93.4%`** | `0.09 → 0.32 → 0.45` |
-| **c48_int8** | **`88.8%`** | `47` (`51` tries) | `65` | **`0`** | **`93.6%`** | `0.09 → 0.32 → 0.44` |
-| **c32_fp32** | **`93.0%`** | `35` (`36` tries) | `35` | **`0`** | **`96.6%`** | `0.09 → 0.28 → 0.45` |
-| **c32_int8** | **`93.3%`** | `34` (`35` tries) | `33` | **`0`** | **`96.8%`** | `0.09 → 0.28 → 0.45` |
-| **c32_b96_int8** | **`91.0%`** | `65` tries | `25` | **`0`** | **`97.0%`** | `0.09 → 0.31 → 0.48` |
-| **c24_b64_int8** *(ONNX Reference)* | **`89.9%`** | **`40` (`40` tries)** | `61` | **`0`** | **`93.7%`** | **`0.10 → 0.29 → 0.45`** |
-| **c16_b48_int8** *(ONNX)* | **`87.7%`** | `92` tries | `31` | **`0`** | **`95.1%`** | `0.10 → 0.23 → 0.46` |
-| **c24_b64 QAT-INT4 μWASM v2** *(LIVE 🏆, strict 2-row + virtual-exit BFS)* | **`99.8%`** *(`998/1,000`; `1,995/2,000` = `99.75%`)* | **`2`** *(`2` extra tries; `5` in 2k)* | **`0`** *(`0` in 2k)* | **`0`** *(`0` floating)* | **`100.0%`** *(`2,000/2,000`)* | **`0.09 → 0.29 → 0.45`** |
+| **c48_fp32** *(early validator)* | **`88.6%`** | `47` (`50` tries) | `67` | **`0`** | **`93.4%`** | `0.09 → 0.32 → 0.45` |
+| **c48_int8** *(early validator)* | **`88.8%`** | `47` (`51` tries) | `65` | **`0`** | **`93.6%`** | `0.09 → 0.32 → 0.44` |
+| **c32_fp32** *(early validator)* | **`93.0%`** | `35` (`36` tries) | `35` | **`0`** | **`96.6%`** | `0.09 → 0.28 → 0.45` |
+| **c32_int8** *(early validator)* | **`93.3%`** | `34` (`35` tries) | `33` | **`0`** | **`96.8%`** | `0.09 → 0.28 → 0.45` |
+| **c32_b96_int8** *(early validator)* | **`91.0%`** | `65` tries | `25` | **`0`** | **`97.0%`** | `0.09 → 0.31 → 0.48` |
+| **c24_b64_int8** *(early validator)* | **`89.9%`** | **`40` (`40` tries)** | `61` | **`0`** | **`93.7%`** | **`0.10 → 0.29 → 0.45`** |
+| **c16_b48_int8** *(early validator)* | **`87.7%`** | `92` tries | `31` | **`0`** | **`95.1%`** | `0.10 → 0.23 → 0.46` |
+| **c24_b64 QAT-INT4 μWASM v2** *(current validator)* | **`99.8%`** *(`998/1,000`; `1,995/2,000` = `99.75%`)* | **`2`** *(`2` extra tries; `5` in 2k)* | **`0`** *(`0` in 2k)* | **`0`** *(`0` floating)* | **`100.0%`** *(`2,000/2,000`)* | **`0.09 → 0.29 → 0.45`** |
+
+### 2B. Controlled Same-Validator Comparison (`src/benchmark_baselines.py`)
+
+Evaluated under the exact same current guardrail code, reporting both raw (zero-repair) and repaired metrics:
+
+| Generator *(Same Validator)* | Raw Playable | Repaired Playable | Tiles Untouched *(Scr Edit)* | Raw Valid Pipes | Raw `2×2` Corpus |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **Row-Wise Noise (`14×32`, 1k)** | `4.1%` | `99.6%` | `91.84%` *(100.0%)* | `0.0%` | `70.0%` |
+| **`456 KiB` INT8 ONNX (`14×32`, 1k)** | `91.6%` | `99.4%` | `99.00%` *(75.9%)* | `70.0%` | `90.7%` |
+| **`98.4 KiB` QAT-INT4 μWASM (`14×32`, 1k)** | `90.8%` | `99.6%` | `98.91%` *(79.3%)* | `72.4%` | `90.0%` |
 
 ## 3. Live Browser Telemetry (Historical ONNX-WASM vs. Shipped Micro-WASM v2)
 

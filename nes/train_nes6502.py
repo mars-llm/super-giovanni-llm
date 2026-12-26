@@ -85,7 +85,7 @@ def compute_screen_diff(grid_14x16: np.ndarray) -> float:
     return float(np.clip(0.45 * min(1.0, pits / 4.0) + 0.30 * min(1.0, pipes / 2.0) + 0.25 * min(1.0, elev / 0.14), 0.0, 1.0))
 
 
-def load_screen_pairs(tilemap_dir: Path, stride: int = 2):
+def load_screen_pairs(tilemap_dir: Path, stride: int = 1, metatile_align: bool = True):
     files = sorted(tilemap_dir.glob("*.txt"))
     pe_list, tg_list, df_list = [], [], []
     for f in files:
@@ -94,6 +94,22 @@ def load_screen_pairs(tilemap_dir: Path, stride: int = 2):
         for x in range(EDGE_W, w - SCREEN_W + 1, stride):
             pe = lvl[:, x - EDGE_W : x]
             tg = lvl[:, x : x + SCREEN_W]
+            if metatile_align:
+                gp = tg[GAN_H - GAMEPLAY_H :, :]
+                has_pipe = bool(np.any((gp >= 5) & (gp <= 8)))
+                if has_pipe:
+                    # Keep EVERY clean even-aligned pipe window (stride=1) so pipe prevalence stays true to corpus,
+                    # rejecting split border pipes, spawn-column pipes, and odd-aligned pipe left halves.
+                    if np.any((gp[:, :2] >= 5) & (gp[:, :2] <= 8)):
+                        continue
+                    if np.any((gp[:, 15] == 5) | (gp[:, 15] == 7)):
+                        continue
+                    if np.any((gp[:, 1::2] == 5) | (gp[:, 1::2] == 7)):
+                        continue
+                else:
+                    # Subsample pipe-free windows at stride=2 to match the 50% parity filter on pipe windows!
+                    if (x & 1) != 0:
+                        continue
             df = compute_screen_diff(tg[GAN_H - GAMEPLAY_H :, :])
             pe_list.append(pe)
             tg_list.append(tg)
@@ -236,7 +252,12 @@ class NES6502ExactIntDecoder(nn.Module):
         self.shifts = {"fc0": 1, "fc1": 2, "d0": 3, "d1": 3}
 
     def _diff_thermometer(self, diff: torch.Tensor) -> torch.Tensor:
-        thresholds = torch.linspace(0.08, 0.92, 8, device=diff.device).view(1, 8)
+        # Calibrated across empirical corpus difficulty range so dl=1..7 stay in-distribution
+        thresholds = torch.tensor(
+            [0.05, 0.12, 0.20, 0.28, 0.37, 0.46, 0.56, 0.68],
+            device=diff.device,
+            dtype=diff.dtype,
+        ).view(1, 8)
         return (diff >= thresholds).float()
 
     def forward(self, z: torch.Tensor, prev_edge: torch.Tensor, diff: torch.Tensor, stage: str = "fp32") -> torch.Tensor:
@@ -392,6 +413,24 @@ def run_exact_6502_forward_u5(int_model: dict, z_int: np.ndarray, edge_ids_32: n
     return logits[:, 2:, :].argmax(axis=0).astype(np.uint8)
 
 
+def _metatile_pipe_loss(probs: torch.Tensor) -> torch.Tensor:
+    """
+    Pure metatile-aligned pipe pairing loss on posterior reconstructions [B, 10, 16, 16]:
+      - Matches NES 2C02 2x2 metatile parity & stride-2 ConvTranspose2d even/odd columns
+      - Locks '<' on col 2x to '>' on col 2x+1, and '[' on col 2x to ']' on col 2x+1
+    """
+    g = probs[:, :, 2:, :]  # [B, 10, 14, 16]
+    p_pl, p_pr, p_sl, p_sr = g[:, 5], g[:, 6], g[:, 7], g[:, 8]
+    h_pair = (p_pl[:, :, 0::2] - p_pr[:, :, 1::2]).abs().mean() + (p_sl[:, :, 0::2] - p_sr[:, :, 1::2]).abs().mean()
+    wrong_parity = (
+        p_pl[:, :, 1::2].mean()
+        + p_sl[:, :, 1::2].mean()
+        + p_pr[:, :, 0::2].mean()
+        + p_sr[:, :, 0::2].mean()
+    )
+    return h_pair + 0.6 * wrong_parity
+
+
 def train_variant(mode: str, pe_oh, tg_oh, diffs):
     torch.manual_seed(42 if mode == "nrom32" else 77)
     np.random.seed(42 if mode == "nrom32" else 77)
@@ -400,8 +439,7 @@ def train_variant(mode: str, pe_oh, tg_oh, diffs):
     loader = DataLoader(TensorDataset(pe_oh, tg_oh, diffs), batch_size=128, shuffle=True)
     vae = NES6502VAE(mode=mode)
 
-    # Inverse-frequency calibrated class weights: boosts bricks (S), ? blocks, stairs (Q),
-    # and warp pipes (< > [ ]) against 80% sky so every 6502 screen carries rich platforming objects.
+    # Original proven class weights that yield 100% unique screens and rich pipes/pits/bricks/?/stairs
     cls_w = torch.tensor([0.56, 0.90, 3.0, 4.8, 5.8, 4.8, 4.8, 3.6, 3.6, 1.45])
     spatial_w = torch.ones((1, GAN_H, SCREEN_W))
     spatial_w[:, :, :2] = 2.8
@@ -431,11 +469,13 @@ def train_variant(mode: str, pe_oh, tg_oh, diffs):
             ce = (F.cross_entropy(logits, tgt_id, weight=cls_w, reduction="none") * spatial_w).mean()
             kl_per_dim = -0.5 * (1.0 + logvar - mu.pow(2) - logvar.exp())
             kl = torch.clamp(kl_per_dim, min=0.12).mean()
+
             probs = F.softmax(logits, dim=1)
-            p_loss = (probs[:, 5, :, :-1] - probs[:, 6, :, 1:]).abs().mean() + (probs[:, 7, :, :-1] - probs[:, 8, :, 1:]).abs().mean()
+            p_loss = _metatile_pipe_loss(probs)
+
             l1 = sum(p.abs().mean() for n, p in vae.decoder.named_parameters() if n.endswith(".weight"))
             l1_w = (0.006 if mode == "nrom32" else 0.003) if stage == "int_qat" else 0.0
-            loss = ce + kl_w * kl + 0.28 * p_loss + l1_w * l1
+            loss = ce + kl_w * kl + 0.35 * p_loss + l1_w * l1
             loss.backward()
             opt.step()
 
@@ -444,37 +484,54 @@ def train_variant(mode: str, pe_oh, tg_oh, diffs):
             seam_sum += float((preds[:, :, :2] == tgt_id[:, :, :2]).float().mean().item())
             nb += 1
         sched.step()
-        if ep in (0, 21, 44, epochs - 1):
+        if ep in (0, 23, 50, epochs - 1):
             print(f"[{mode}] Ep {ep+1:2d}/{epochs} ({stage:7s}) | Acc: {100*acc_sum/nb:.2f}% | Seam: {100*seam_sum/nb:.2f}%")
 
     train_sec = time.time() - t0
     vae.eval()
     int_model = vae.decoder.export_exact_integer_dict()
 
-    # Run 400-screen stitched pure-integer 6502 marathon + measure FULL feature diversity!
-    rng = np.random.default_rng(2026)
+    # Run 400-screen stitched pure-integer 6502 marathon using exact ROM Galois LFSR ($1985, 0xB400) and ROM dl cycle (3..7,2..)
     z_lut = np.array([-2, -1, -1, 0, 0, 1, 1, 2], dtype=np.int32)
     prev = np.zeros((GAMEPLAY_H, SCREEN_W), dtype=np.uint8)
     prev[-2:, :] = CHAR_TO_IDX["X"]
 
+    def _lfsr_step(v: int) -> int:
+        lsb = v & 1
+        v >>= 1
+        if lsb:
+            v ^= 0xB400
+        return v
+
+    lfsr = 0x1985
+    dl = 3
     gens = []
-    ok_1st = broken_pipes = 0
+    raw_ok = ok_1st = broken_pipes = raw_0bp = zero_ed = unt_tiles = 0
     uniq = set()
     for i in range(400):
-        dl = min(7, 1 + (i * 7) // 400)
         e_grid = np.zeros((GAN_H, 2), dtype=np.uint8)
         e_grid[2:, :] = prev[:, -2:]
-        z_int = z_lut[rng.integers(0, 8, size=(NZ,))]
+        z_int = np.zeros(NZ, dtype=np.int32)
+        for k in range(NZ):
+            lfsr = _lfsr_step(lfsr)
+            z_int[k] = z_lut[lfsr & 7]
         raw = run_exact_6502_forward_u5(int_model, z_int, e_grid.reshape(-1), dl)
+        dl = 2 if dl + 1 == 8 else dl + 1
         rep = repair_6502_complete(raw)
+        ev_raw = evaluate_tile_grid(raw)
         ev = evaluate_tile_grid(rep)
+        if ev_raw.playable: raw_ok += 1
+        if ev_raw.pipe_integrity >= 1.0: raw_0bp += 1
         if ev.playable: ok_1st += 1
         if ev.pipe_integrity < 1.0: broken_pipes += 1
+        if np.array_equal(raw, rep): zero_ed += 1
+        unt_tiles += int((raw == rep).sum())
         uniq.add(rep.tobytes())
         gens.append(rep)
         prev = rep
 
     gens = np.stack(gens, axis=0)
+    rng = np.random.default_rng(2026)
     # Difficulty ramp check (1 -> 4 -> 7)
     flat_e = np.zeros((GAN_H, 2), dtype=np.uint8); flat_e[-2:, :] = 1
     ramp = {}
@@ -504,6 +561,10 @@ def train_variant(mode: str, pe_oh, tg_oh, diffs):
         "total_weights": tot_w,
         "total_nonzero": tot_nz,
         "zero_sparsity_pct": round(100 * (1 - tot_nz / tot_w), 1),
+        "marathon400_raw_playable_pct": round(100 * raw_ok / 400, 1),
+        "marathon400_raw_zero_broken_pipe_pct": round(100 * raw_0bp / 400, 1),
+        "marathon400_zero_edit_pct": round(100 * zero_ed / 400, 1),
+        "marathon400_untouched_tile_pct": round(100 * unt_tiles / (400 * 224), 2),
         "marathon400_playable_pct": round(100 * ok_1st / 400, 1),
         "marathon400_broken_pipes": broken_pipes,
         "marathon400_unique_pct": round(100 * len(uniq) / 400, 1),
@@ -523,8 +584,8 @@ def train_variant(mode: str, pe_oh, tg_oh, diffs):
 
 
 def main():
-    pe_oh, tg_oh, diffs = load_screen_pairs(REPO_ROOT / "data" / "giovanni_pro" / "tilemaps", stride=2)
-    print(f"Loaded {len(diffs):,} 1-screen (14x16) seam pairs")
+    pe_oh, tg_oh, diffs = load_screen_pairs(REPO_ROOT / "data" / "giovanni_pro" / "tilemaps", stride=1, metatile_align=True)
+    print(f"Loaded {len(diffs):,} metatile-aligned 1-screen (14x16) seam pairs")
     r_nrom = train_variant("nrom32", pe_oh, tg_oh, diffs)
     r_unrom = train_variant("unrom64", pe_oh, tg_oh, diffs)
     (OUT_DIR / "nes6502_v2_comparison.json").write_text(json.dumps({"nrom32": r_nrom, "unrom64": r_unrom}, indent=2), encoding="utf-8")

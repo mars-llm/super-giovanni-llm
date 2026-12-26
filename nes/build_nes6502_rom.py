@@ -2195,8 +2195,10 @@ def _emit_common_engine(
     asm.op("LDA", "abs", PROJ_X); asm.op("LDY", "abs", PROJ_Y)
     asm.op("JSR", "abs", "AI_AIR_HAZARD"); asm.op("BEQ", "rel", "aid_air_rise")
     asm.label("aid_air_evade")
+    # Directional evasion: A=2 (hazard BEHIND us) -> sprint RIGHT away; A=1 (hazard AHEAD) -> sprint LEFT (-3 px/f outruns -2 px/f bolt!)
+    asm.op("CMP", "imm", 2); asm.op("BEQ", "rel", "aid_air_pit")
     asm.op("JSR", "abs", "AI_CAN_GO_LEFT"); asm.op("BEQ", "rel", "aid_air_stop")
-    asm.op("LDA", "imm", 0x40); asm.op("STA", "zp", AI_PAD); asm.op("RTS")
+    asm.op("LDA", "imm", 0x42); asm.op("STA", "zp", AI_PAD); asm.op("RTS")
     asm.label("aid_air_stop")
     asm.op("LDA", "imm", 0x00); asm.op("STA", "zp", AI_PAD); asm.op("RTS")
 
@@ -2226,14 +2228,29 @@ def _emit_common_engine(
     asm.op("JSR", "abs", "IS_SOLID_XY"); asm.op("BNE", "rel", "aid_air_stop")
     asm.label("aid_ret_j"); asm.op("RTS")
 
-    # Helper: AI_AIR_HAZARD (A=hx, Y=hy) -> A=1 if inside [-8..+35] x [-32..+21] collision danger box!
+    # Helper: AI_AIR_HAZARD (A=hx, Y=hy) -> A=0 safe, A=1 hazard AHEAD (dx in [0..+37]), A=2 hazard BEHIND (dx in [-20..-1])!
     asm.label("AI_AIR_HAZARD")
-    asm.op("SEC"); asm.op("SBC", "zp", PL_X)
-    asm.op("CLC"); asm.op("ADC", "imm", 8); asm.op("CMP", "imm", 44); asm.op("BCS", "rel", "aah_no")
+    asm.op("SEC"); asm.op("SBC", "zp", PL_X); asm.op("STA", "zp", G_TMP0)
+    asm.op("CLC"); asm.op("ADC", "imm", 20); asm.op("CMP", "imm", 58); asm.op("BCS", "rel", "aah_no")
     asm.op("TYA"); asm.op("SEC"); asm.op("SBC", "zp", PL_Y)
     asm.op("CLC"); asm.op("ADC", "imm", 32); asm.op("CMP", "imm", 54); asm.op("BCS", "rel", "aah_no")
+    asm.op("LDA", "zp", G_TMP0); asm.op("BMI", "rel", "aah_beh")
     asm.op("LDA", "imm", 1); asm.op("RTS")
+    asm.label("aah_beh"); asm.op("LDA", "imm", 2); asm.op("RTS")
     asm.label("aah_no"); asm.op("LDA", "imm", 0); asm.op("RTS")
+
+    # Helper: AI_OVERHEAD_FLYER -> A=1 if Sky-Flapper (EN1) or Storm-Wyvern (BOSS2) is hovering in [-24..+43] ahead!
+    asm.label("AI_OVERHEAD_FLYER")
+    asm.op("LDA", "abs", EN1_STATE); asm.op("BEQ", "rel", "aof_wyv")
+    asm.op("LDA", "abs", EN1_X); asm.op("SEC"); asm.op("SBC", "zp", PL_X)
+    asm.op("CLC"); asm.op("ADC", "imm", 16); asm.op("CMP", "imm", 54); asm.op("BCC", "rel", "aof_yes")
+    asm.label("aof_wyv")
+    asm.op("LDA", "abs", BOSS_HP); asm.op("BEQ", "rel", "aof_no")
+    asm.op("LDA", "abs", BOSS_TYPE); asm.op("CMP", "imm", 2); asm.op("BNE", "rel", "aof_no")
+    asm.op("LDA", "abs", BOSS_X); asm.op("SEC"); asm.op("SBC", "zp", PL_X)
+    asm.op("CLC"); asm.op("ADC", "imm", 24); asm.op("CMP", "imm", 68); asm.op("BCC", "rel", "aof_yes")
+    asm.label("aof_no"); asm.op("LDA", "imm", 0); asm.op("RTS")
+    asm.label("aof_yes"); asm.op("LDA", "imm", 1); asm.op("RTS")
 
     # Helper: AI_CAN_GO_LEFT -> A=1 iff PL_X >= 24 AND solid floor at (PL_X - 4, row 12)!
     asm.label("AI_CAN_GO_LEFT")
@@ -2265,10 +2282,8 @@ def _emit_common_engine(
     asm.op("LDA", "zp", PL_Y); asm.op("CLC"); asm.op("ADC", "imm", 2); asm.op("TAY")
     asm.op("JSR", "abs", "IS_SOLID_XY"); asm.op("BEQ", "rel", "aid_chk_pit")
     asm.label("aid_wall_hit")
-    # Don't jump straight up into an overhead Sky-Flapper hovering right above this obstacle!
-    asm.op("LDA", "abs", EN1_STATE); asm.op("BEQ", "rel", "aid_wh_ov")
-    asm.op("LDA", "abs", EN1_X); asm.op("SEC"); asm.op("SBC", "zp", PL_X)
-    asm.op("CLC"); asm.op("ADC", "imm", 10); asm.op("CMP", "imm", 44); asm.op("BCS", "rel", "aid_wh_ov")
+    # Don't jump straight up into an overhead Sky-Flapper or Storm-Wyvern hovering right above this obstacle!
+    asm.op("JSR", "abs", "AI_OVERHEAD_FLYER"); asm.op("BEQ", "rel", "aid_wh_ov")
     asm.op("LDA", "imm", 0x00); asm.op("STA", "zp", AI_PAD); asm.op("RTS")
     asm.label("aid_wh_ov")
     # Blocked ahead! Check overhead ceiling (PL_X+8, PL_Y-10): if an overhang traps us & left is safe, step back!
@@ -2306,10 +2321,9 @@ def _emit_common_engine(
     asm.op("LDA", "abs", EN0_X); asm.op("SEC"); asm.op("SBC", "zp", PL_X)
     asm.op("CMP", "imm", 22); asm.op("BCC", "rel", "aid_vjump")
     asm.op("CMP", "imm", 46); asm.op("BCS", "rel", "aid_chk_king")
-    # Don't jump straight into an overhead Sky-Flapper while EN0 is still 22..45 px away!
-    asm.op("LDA", "abs", EN1_STATE); asm.op("BEQ", "rel", "aid_leap_ctrl")
-    asm.op("LDA", "abs", EN1_X); asm.op("SEC"); asm.op("SBC", "zp", PL_X)
-    asm.op("CLC"); asm.op("ADC", "imm", 12); asm.op("CMP", "imm", 48); asm.op("BCS", "rel", "aid_leap_ctrl")
+    # Don't jump straight into an overhead Sky-Flapper or Storm-Wyvern while EN0 is still 22..45 px away!
+    asm.op("JSR", "abs", "AI_OVERHEAD_FLYER"); asm.op("BEQ", "rel", "aid_leap_ctrl")
+    asm.label("aid_step_left")
     asm.op("JSR", "abs", "AI_CAN_GO_LEFT"); asm.op("BEQ", "rel", "aid_wait_en")
     asm.op("LDA", "imm", 0x40); asm.op("STA", "zp", AI_PAD); asm.op("RTS")
     asm.label("aid_wait_en")
@@ -2319,14 +2333,19 @@ def _emit_common_engine(
     asm.op("LDA", "abs", BOSS_HP); asm.op("BEQ", "rel", "aid_chk_pr")
     asm.op("LDA", "abs", BOSS_TYPE); asm.op("CMP", "imm", 1); asm.op("BNE", "rel", "aid_chk_pr")
     asm.op("LDA", "abs", BOSS_X); asm.op("SEC"); asm.op("SBC", "zp", PL_X)
+    asm.op("CMP", "imm", 62); asm.op("BCS", "rel", "aid_chk_pr")
+    # If Mecha-King is airborne (BOSS_Y < 188): wait/step left so he lands safely ahead instead of slamming on our head!
+    asm.op("LDY", "abs", BOSS_Y); asm.op("CPY", "imm", 188); asm.op("BCC", "rel", "aid_step_left")
     asm.op("CMP", "imm", 28); asm.op("BCC", "rel", "aid_vjump2")
-    asm.op("CMP", "imm", 58); asm.op("BCC", "rel", "aid_leap_ctrl")
+    asm.label("aid_leap_fast")
+    asm.op("LDA", "imm", 0x83); asm.op("STA", "zp", AI_PAD); asm.op("RTS")
 
     asm.label("aid_chk_pr")
     asm.op("LDA", "abs", PROJ_ACT); asm.op("CMP", "imm", 1); asm.op("BNE", "rel", "aid_chk_sky")
     asm.op("LDA", "abs", PROJ_X); asm.op("SEC"); asm.op("SBC", "zp", PL_X)
-    asm.op("CMP", "imm", 26); asm.op("BCC", "rel", "aid_vjump2")
-    asm.op("CMP", "imm", 54); asm.op("BCS", "rel", "aid_chk_sky")
+    asm.op("CMP", "imm", 24); asm.op("BCC", "rel", "aid_vjump2")
+    asm.op("CMP", "imm", 56); asm.op("BCC", "rel", "aid_leap_fast")
+    asm.op("BCS", "rel", "aid_chk_sky")
     asm.label("aid_leap_ctrl")
     asm.op("LDA", "imm", 0x81); asm.op("STA", "zp", AI_PAD); asm.op("RTS")
     asm.label("aid_vjump2")
@@ -3814,6 +3833,13 @@ def _emit_common_engine(
     asm.label("rp_hn"); asm.op("INX"); asm.op("CPX", "imm", 224); asm.op("BEQ", "rel", "rp_h_ret"); asm.op("JMP", "abs", "rp_h")
     asm.label("rp_h_ret"); asm.op("RTS")
 
+    # Helper: RP_IDX_A -> X = (A << 4) | OX; RP_IDX_OY -> X = (OY << 4) | OX (saves 32 B PRG-ROM!)
+    asm.label("RP_IDX_OY")
+    asm.op("LDA", "zp", OY)
+    asm.label("RP_IDX_A")
+    asm.op("ASL", "acc"); asm.op("ASL", "acc"); asm.op("ASL", "acc"); asm.op("ASL", "acc")
+    asm.op("ORA", "zp", OX); asm.op("TAX"); asm.op("RTS")
+
     asm.label("REPAIR_COMPLETE_6502")
     # Pass 1: Strip unpaired horizontal pipe halves (5/6, 7/8)
     asm.op("JSR", "abs", "REPAIR_HORIZ_6502")
@@ -3823,8 +3849,7 @@ def _emit_common_engine(
     asm.label("rp_vc")
     asm.op("LDA", "imm", 0); asm.op("STA", "zp", OY)  # r = 0..11
     asm.label("rp_vr")
-    asm.op("LDA", "zp", OY); asm.op("ASL", "acc"); asm.op("ASL", "acc"); asm.op("ASL", "acc"); asm.op("ASL", "acc")
-    asm.op("ORA", "zp", OX); asm.op("TAX")
+    asm.op("JSR", "abs", "RP_IDX_OY")
     asm.op("LDA", "abx", BUF_A); asm.op("CMP", "imm", 5); asm.op("BNE", "rel", "rp_vrn")
     asm.op("LDA", "abx", BUF_A + 1); asm.op("CMP", "imm", 6); asm.op("BNE", "rel", "rp_vrn")
     asm.op("LDA", "zp", OY); asm.op("STA", "zp", TMP0); asm.op("JMP", "abs", "rp_vfound")
@@ -3834,8 +3859,7 @@ def _emit_common_engine(
     # No pipe top in col c on rows 0..11 -> strip any orphaned [ ] shafts (rows 0..13) AND underground < > (rows 12..13)!
     asm.op("LDA", "imm", 0); asm.op("STA", "zp", OY)
     asm.label("rp_os")
-    asm.op("LDA", "zp", OY); asm.op("ASL", "acc"); asm.op("ASL", "acc"); asm.op("ASL", "acc"); asm.op("ASL", "acc")
-    asm.op("ORA", "zp", OX); asm.op("TAX")
+    asm.op("JSR", "abs", "RP_IDX_OY")
     asm.op("LDA", "abx", BUF_A); asm.op("CMP", "imm", 7); asm.op("BNE", "rel", "rp_osn")
     asm.op("LDA", "abx", BUF_A + 1); asm.op("CMP", "imm", 8); asm.op("BNE", "rel", "rp_osn")
     asm.op("LDA", "imm", 0); asm.op("STA", "abx", BUF_A); asm.op("STA", "abx", BUF_A + 1)
@@ -3852,8 +3876,7 @@ def _emit_common_engine(
     asm.label("rp_vfound")
     # If top_r < 8 -> clear old top, move top_r = 8!
     asm.op("LDA", "zp", TMP0); asm.op("CMP", "imm", 8); asm.op("BCS", "rel", "rp_vok8")
-    asm.op("ASL", "acc"); asm.op("ASL", "acc"); asm.op("ASL", "acc"); asm.op("ASL", "acc")
-    asm.op("ORA", "zp", OX); asm.op("TAX")
+    asm.op("JSR", "abs", "RP_IDX_A")
     asm.op("LDA", "imm", 0); asm.op("STA", "abx", BUF_A); asm.op("STA", "abx", BUF_A + 1)
     asm.op("LDA", "imm", 8); asm.op("STA", "zp", TMP0)
     asm.op("LDA", "imm", 0x80); asm.op("ORA", "zp", OX); asm.op("TAX")
@@ -3864,8 +3887,7 @@ def _emit_common_engine(
     asm.op("LDA", "imm", 0); asm.op("STA", "zp", OY)
     asm.label("rp_cab")
     asm.op("LDA", "zp", OY); asm.op("CMP", "zp", TMP0); asm.op("BCS", "rel", "rp_ext_s")
-    asm.op("ASL", "acc"); asm.op("ASL", "acc"); asm.op("ASL", "acc"); asm.op("ASL", "acc")
-    asm.op("ORA", "zp", OX); asm.op("TAX")
+    asm.op("JSR", "abs", "RP_IDX_A")
     asm.op("LDA", "abx", BUF_A); asm.op("CMP", "imm", 5); asm.op("BCC", "rel", "rp_cab1")
     asm.op("CMP", "imm", 9); asm.op("BCS", "rel", "rp_cab1")
     asm.op("LDA", "imm", 0); asm.op("STA", "abx", BUF_A)
@@ -3880,8 +3902,7 @@ def _emit_common_engine(
     asm.label("rp_ext_s")
     for delta in (2, 1):
         asm.op("LDA", "zp", TMP0); asm.op("SEC"); asm.op("SBC", "imm", delta)
-        asm.op("ASL", "acc"); asm.op("ASL", "acc"); asm.op("ASL", "acc"); asm.op("ASL", "acc")
-        asm.op("ORA", "zp", OX); asm.op("TAX")
+        asm.op("JSR", "abs", "RP_IDX_A")
         asm.op("JSR", "abs", "CLR_NONPIPE_X")
         asm.op("INX")
         asm.op("JSR", "abs", "CLR_NONPIPE_X")
@@ -3890,8 +3911,7 @@ def _emit_common_engine(
     asm.op("LDA", "zp", TMP0); asm.op("CLC"); asm.op("ADC", "imm", 1); asm.op("STA", "zp", OY)
     asm.label("rp_ext")
     asm.op("LDA", "zp", OY); asm.op("CMP", "imm", 12); asm.op("BCS", "rel", "rp_base")
-    asm.op("ASL", "acc"); asm.op("ASL", "acc"); asm.op("ASL", "acc"); asm.op("ASL", "acc")
-    asm.op("ORA", "zp", OX); asm.op("TAX")
+    asm.op("JSR", "abs", "RP_IDX_A")
     asm.op("LDA", "imm", 7); asm.op("STA", "abx", BUF_A)
     asm.op("LDA", "imm", 8); asm.op("STA", "abx", BUF_A + 1)
     asm.op("INC", "zp", OY); asm.op("JMP", "abs", "rp_ext")

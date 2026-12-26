@@ -5,7 +5,7 @@
 <h1 align="center">Endless Super Giovanni (GES-85)</h1>
 
 <p align="center">
-  Runs a live neural level generator inside a stock 1985 40 KiB NES 6502 cartridge (0 multiplies, 0.96 s per stage) — plus the 98.4 KiB Micro-WASM browser prototype built along the way.
+  Runs a live neural level generator inside a stock 1985 40 KiB NES 6502 cartridge (0 multiplies, ~1.0 s per stage) — plus the 98.4 KiB Micro-WASM browser prototype built along the way.
 </p>
 
 <p align="center">
@@ -23,7 +23,7 @@
 
 Endless Super Giovanni runs compact 10-class convolutional tile decoders (not an LLM, despite the repository name) across three subsystems:
 
-1. **Primary Target — Stock 1985 NES Cartridge (`nes/`):** Playable `40 KiB` 1985 `NROM-256` ROM targeting unmodified `1.789773 MHz` MOS 6502 hardware (`34,126` decoder params / `12,844` active ternary & 5-level weights; `D1`+`D2` compiled into unrolled 3-cycle `ADC`/`SBC` opcodes covering `81.8%` of runtime ops, `FC0`/`FC1`/`D0` as compact zero-multiply tables; `32,757 / 32,762 B` PRG, `1,963 / 2,048 B` stock RAM, `0.961 s` raw compute / `~1.0 s` live background forging, `START`-timing-seeded LFSR; `98.26%` of tiles untouched straight from the 6502 network, `99.5%` raw → `100.0%` repaired playability, `45.8%` raw paired pipes vs. `0.0%` for row-wise noise; verified in instruction/cycle-timed 2A03 + frame-snapshot 2C02 emulation, physical NES-001 PCB test open; plus a faster `128 KiB` 1986 `UNROM-128` alternative at `0.680 s`). A `27.9 KiB` WASM launcher plays both ROMs in the browser at 60 FPS with 4-channel 2A03 audio.
+1. **Primary Target — Stock 1985 NES Cartridge (`nes/`):** Playable `40 KiB` 1985 `NROM-256` ROM targeting unmodified `1.789773 MHz` MOS 6502 hardware (`34,126` decoder params / `13,178` active ternary & 5-level weights trained on `2×2` metatile-aligned windows; `D1`+`D2` compiled into unrolled 3-cycle `ADC`/`SBC` opcodes covering `81.1%` of runtime ops, `FC0`/`FC1`/`D0` as compact zero-multiply tables; `32,745 / 32,762 B` PRG, `1,963 / 2,048 B` stock RAM, `1.030 s` raw compute / `~1.05–1.10 s` live background forging, `START`-timing-seeded LFSR; `98.19%` of tiles untouched straight from the 6502 network, `88.2%` raw → `97.8%` repaired strict BFS playability, `45.9%` raw paired pipes and `86.5%` raw `2×2` corpus match vs. `0.0%` and `69.9%` for row-wise noise, `0/400` exact training-window matches; verified in instruction/cycle-timed 2A03 + frame-snapshot 2C02 emulation, physical NES-001 PCB test open; plus a faster `128 KiB` 1986 `UNROM-128` alternative at `0.710 s`). A `27.9 KiB` WASM launcher plays both ROMs in the browser at 60 FPS with 4-channel 2A03 audio.
 2. **Intermediate Milestone — Browser Prototype (`web/`):** A C99 WebAssembly SIMD128 kernel (`6.87 KiB`) and QAT-INT4 weights (`91.53 KiB`, `98.40 KiB` total, `169,794` decoder params) run inside a Web Worker. The decoder produces 32-tile chunks in `0.068 ms` (`98.91%` untouched neural tiles, `90.8%` raw → `99.6%` repaired playability under the same validator where row-wise noise scores `4.1%` raw and `0.0%` raw paired pipes vs. `72.4%` for the decoder; `0` runtime npm dependencies, `382 KiB` total production bundle).
 3. **Python ML Pipelines (`src/`):** Scripts generate original synthetic levels (`data/giovanni_public/`, `data/giovanni_pro/`), train Tile-VAE and QAT-INT4 decoders, and export ONNX and Micro-WASM binaries.
 

@@ -240,19 +240,34 @@ def main() -> None:
         "shifts": {k[3:]: int(d[k][0]) for k in d.files if k.startswith("sh_")},
     }
 
-    for label, mode in [("Row-Wise Noise (14x16, 200)", "noise"), ("1985 40 KiB NROM-256 (14x16, 200)", "nrom")]:
+    z_lut = np.array([-2, -1, -1, 0, 0, 1, 1, 2], dtype=np.int32)
+
+    def _rom_lfsr_next(state: int) -> tuple[int, int]:
+        lsb = state & 1
+        state >>= 1
+        if lsb:
+            state ^= 0xB400
+        return state, state & 0xFF
+
+    for label, mode in [("Row-Wise Noise (14x16, 400)", "noise"), ("1985 40 KiB NROM-256 (14x16, 400)", "nrom")]:
         pe = np.zeros((16, 2), dtype=np.uint8)
         pe[14:, :] = 1
         edge_flat = pe.reshape(-1)
+        lfsr = 0x1985
+        diff_lvl = 3
         raw_p = rep_p = tot_t = chg_t = scr_chg = vp = tp = v2 = t2 = 0
-        for i in range(200):
+        for _i in range(400):
             if mode == "noise":
                 raw = np.zeros((14, 16), dtype=np.uint8)
                 for r in range(14):
                     raw[r] = rng.choice(10, size=16, p=row_probs[r])
             else:
-                z = rng.integers(0, 32, size=16, dtype=np.uint8)
-                raw = run_exact_6502_forward_u5(int_m, z, edge_flat, i % 8)
+                z = np.zeros(16, dtype=np.int32)
+                for zi in range(16):
+                    lfsr, bv = _rom_lfsr_next(lfsr)
+                    z[zi] = z_lut[bv & 7]
+                raw = run_exact_6502_forward_u5(int_m, z, edge_flat, diff_lvl)
+                diff_lvl = 2 if diff_lvl + 1 == 8 else diff_lvl + 1
             rep = repair_6502_complete(raw)
             if evaluate_tile_grid(raw).playable:
                 raw_p += 1
@@ -275,10 +290,10 @@ def main() -> None:
         rows.append(
             {
                 "name": label,
-                "raw_play_pct": round(100 * raw_p / 200, 1),
-                "rep_play_pct": round(100 * rep_p / 200, 1),
+                "raw_play_pct": round(100 * raw_p / 400, 1),
+                "rep_play_pct": round(100 * rep_p / 400, 1),
                 "tiles_untouched_pct": round(100 * (tot_t - chg_t) / tot_t, 2),
-                "screens_touched_pct": round(100 * scr_chg / 200, 1),
+                "screens_touched_pct": round(100 * scr_chg / 400, 1),
                 "raw_pipe_integrity_pct": round(100 * vp / max(1, tp), 1),
                 "raw_2x2_corpus_pct": round(100 * v2 / max(1, t2), 1),
             }
