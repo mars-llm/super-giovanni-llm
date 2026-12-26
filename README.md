@@ -5,7 +5,7 @@
 <h1 align="center">Endless Super Giovanni (GES-85)</h1>
 
 <p align="center">
-  Runs a live neural level generator inside a stock 1985 40 KiB NES 6502 cartridge (0 multiplies, ~1.0 s per stage) — plus the 98.4 KiB Micro-WASM browser prototype built along the way.
+  Runs a live neural level generator inside a stock 1985 40 KiB NES 6502 cartridge (0 multiplies, 0.83 s raw / 0.89 s live BG in Mesen 2) — plus the 98.4 KiB Micro-WASM browser prototype built along the way.
 </p>
 
 <p align="center">
@@ -23,7 +23,7 @@
 
 Endless Super Giovanni runs compact 10-class convolutional tile decoders (not an LLM, despite the repository name) across three subsystems:
 
-1. **Primary Target — Stock 1985 NES Cartridge (`nes/`):** Playable `40 KiB` 1985 `NROM-256` ROM targeting unmodified `1.789773 MHz` MOS 6502 hardware (`34,126` decoder params / `13,178` active ternary & 5-level weights trained on `2×2` metatile-aligned windows; `D1`+`D2` compiled into unrolled 3-cycle `ADC`/`SBC` opcodes covering `81.1%` of runtime ops, `FC0`/`FC1`/`D0` as compact zero-multiply tables; `32,745 / 32,762 B` PRG, `1,963 / 2,048 B` stock RAM, `1.030 s` raw compute / `~1.05–1.10 s` live background forging, `START`-timing-seeded LFSR; `98.19%` of tiles untouched straight from the 6502 network, `88.2%` raw → `97.8%` repaired strict BFS playability, `45.9%` raw paired pipes and `86.5%` raw `2×2` corpus match vs. `0.0%` and `69.9%` for row-wise noise, `0/400` exact training-window matches; verified in instruction/cycle-timed 2A03 + frame-snapshot 2C02 emulation, physical NES-001 PCB test open; plus a faster `128 KiB` 1986 `UNROM-128` alternative at `0.710 s`). A `27.9 KiB` WASM launcher plays both ROMs in the browser at 60 FPS with 4-channel 2A03 audio.
+1. **Primary Target — Stock 1985 NES Cartridge (`nes/`):** Playable `40 KiB` 1985 `NROM-256` ROM targeting unmodified `1.789773 MHz` MOS 6502 hardware (`34,126` decoder params / `12,339` active ternary & 5-level weights with weight-tied `2×2` metatile pipe templates; `D1`+`D2` compiled into unrolled 3-cycle `ADC`/`SBC` opcodes covering `76.9%` of runtime ops, `FC0`/`FC1`/`D0` as compact zero-multiply tables; `32,149 / 32,762 B` PRG (`613 B` free), `1,963 / 2,048 B` stock RAM, `0.832 s` raw compute / `0.887 s` live background forging in Mesen 2, `START`-timing-seeded LFSR; `99.06%` untouched neural tiles, `41.5%` zero-edit raw screens, `94.2%` raw playability, `51.4%` raw paired pipes, `88.5%` raw `2×2` corpus match vs. `0.0%` / `69.9%` noise, `0/400` memorized windows; verified in headless dot-accurate Mesen 2 with `224/224` Stage 1 bit parity, physical NES-001 PCB test open; plus a faster `128 KiB` 1986 `UNROM-128` alternative at `0.602 s` raw / `0.636 s` Mesen 2 BG with `70.8%` zero-edit raw screens and `71.4%` raw paired pipes). A `27.9 KiB` WASM launcher plays both ROMs in the browser at 60 FPS with 4-channel 2A03 audio.
 2. **Intermediate Milestone — Browser Prototype (`web/`):** A C99 WebAssembly SIMD128 kernel (`6.87 KiB`) and QAT-INT4 weights (`91.53 KiB`, `98.40 KiB` total, `169,794` decoder params) run inside a Web Worker. The decoder produces 32-tile chunks in `0.068 ms` (`98.91%` untouched neural tiles, `90.8%` raw → `99.6%` repaired playability under the same validator where row-wise noise scores `4.1%` raw and `0.0%` raw paired pipes vs. `72.4%` for the decoder; `0` runtime npm dependencies, `382 KiB` total production bundle).
 3. **Python ML Pipelines (`src/`):** Scripts generate original synthetic levels (`data/giovanni_public/`, `data/giovanni_pro/`), train Tile-VAE and QAT-INT4 decoders, and export ONNX and Micro-WASM binaries.
 
@@ -111,6 +111,7 @@ python nes/build_nes6502_rom.py --verify --screens 8
 
 ### Article and Benchmarks
 
+- **Formal verification & reproducibility dossier (all metrics, Mesen 2 proof, test commands):** [docs/VERIFICATION.md](docs/VERIFICATION.md)
 - **Engineering Article + Live 1985 NES Demo (GitHub Pages):** https://mars-llm.github.io/super-giovanni-llm/
 - **Article Markdown Source:** [docs/article/endless_super_giovanni_x_article.md](docs/article/endless_super_giovanni_x_article.md)
 - **Compression frontier and 1,000/2,000-chunk marathons:** [docs/M4_BENCHMARKS.md](docs/M4_BENCHMARKS.md)

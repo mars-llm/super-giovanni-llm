@@ -307,15 +307,15 @@ def build_fig05_multibiome():
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# FIG 07: AUTHENTIC MEASURED 7-MODEL PARETO FRONTIER CHART (Part 2)
+# FIG 07: AUTHENTIC MEASURED 8-VARIANT COMPRESSION FRONTIER CHART (Part 2)
 # ─────────────────────────────────────────────────────────────────────────────
 def build_fig07_pareto():
-    fig, ax = setup_canvas("06", "COMPRESSION PROGRESSION — 3.60 MiB ONNX TO 98.4 KiB QAT-INT4 μWASM", "CPU ORT vs. *V8 WASM SIMD")
+    fig, ax = setup_canvas("06", "COMPRESSION PROGRESSION — 3.60 MiB ONNX TO 98.4 KiB QAT-INT4 μWASM", "PAYLOAD · LATENCY · PARITY")
 
     names = ["c48\nfp32", "c32\nfp32", "c32\nint8", "c32_b96\nint8", "c24_b64\nONNX", "c16_b48\nONNX", "v1 INT8\nμWASM*", "v2 QAT4\nμWASM* ★"]
     sizes_kb = [3690, 2141, 1040, 804, 456, 222, 181, 98.4]
     p50_ms = [0.19, 0.11, 0.11, 0.07, 0.05, 0.04, 0.19, 0.068]
-    play_pct = [88.6, 93.0, 93.3, 91.0, 89.9, 87.7, 99.0, 99.8]
+    parity_pct = [100.0, 100.0, 99.78, 99.82, 99.73, 99.71, 99.77, 100.0]
     colors = ["#8b90a0", "#8b90a0", "#4b79b8", "#3ef0ff", "#ffd830", "#f6ad55", "#c95600", "#ff7300"]
 
     ax1 = fig.add_axes([0.185, 0.27, 0.32, 0.45])
@@ -366,18 +366,19 @@ def build_fig07_pareto():
     ax2 = fig.add_axes([0.57, 0.27, 0.315, 0.45])
     ax2.set_facecolor("#ffffff")
     b2 = ax2.bar(x_pos, p50_ms, color=colors, edgecolor=INK, linewidth=1.35, width=0.66)
-    for i, (b, ms, pl) in enumerate(zip(b2, p50_ms, play_pct)):
-        tag = f"{ms:.2f}ms*\n({pl:.1f}%)" if i >= len(names) - 2 else f"{ms:.2f}ms\n({pl:.1f}%)"
+    for i, (b, ms, par) in enumerate(zip(b2, p50_ms, parity_pct)):
+        par_lbl = "100%" if par >= 99.99 else f"{par:.1f}%"
+        tag = f"{ms:.2f}ms*\n({par_lbl})" if i >= len(names) - 2 else f"{ms:.2f}ms\n({par_lbl})"
         ax2.text(b.get_x() + b.get_width() / 2, ms + 0.007, tag, ha="center", va="bottom", fontsize=6.0, fontweight="bold", color=INK, family="monospace")
     ax2.set_xticks(x_pos)
     ax2.set_xticklabels(names, fontsize=5.8)
     ax2.set_ylabel("Latency p50 (ms: CPU ORT / *V8 WASM)", fontsize=7.3, fontweight="bold", color=INK, family="monospace")
-    ax2.set_title("SPEED & 1ST-TRY PLAYABILITY (0 BROKEN PIPES)", fontsize=7.8, fontweight="bold", color=INK, family="monospace", pad=7)
+    ax2.set_title("LATENCY p50 & ARGMAX PARITY (NO MIXED VALIDATORS)", fontsize=7.3, fontweight="bold", color=INK, family="monospace", pad=7)
     ax2.set_ylim(0, 0.255)
     ax2.tick_params(axis="y", labelsize=7.0)
     ax2.grid(axis="y", alpha=0.25)
 
-    footer_note(ax, "LIVE v2 QAT-INT4 μWASM: 98.4 KiB total (91.5 KiB + 6.9 KiB SIMD), *0.068 ms V8 WASM, 99.8% 1st-try (2 retried, 0 fallback, 0 broken pipes).")
+    footer_note(ax, "CONTROLLED CHECK: Same-validator 1k run -> 456 KiB ONNX (91.6% raw / 99.4% rep) matches 98.4 KiB μWASM (90.8% raw / 99.6% rep) at 4.6x smaller size.")
     out = ASSETS_DIR / "fig05_pareto_frontier.png"
     fig.savefig(out, bbox_inches="tight", facecolor=PAPER)
     plt.close(fig)
@@ -441,7 +442,7 @@ def build_fig11_nes6502_ppu() -> Path:
 
     y_row1 = bar_h + red_h + 24
     badge = "1985 NROM-256 · 40 KiB (MAPPER 0)"
-    spec = f"32,745 / 32,762 B PRG · 1,963 / 2,048 B RAM · {nrom_cyc/1789773.0:.3f} s RAW ({nrom_cyc:,} cyc) · 100% PARITY"
+    spec = f"32,149 / 32,762 B PRG · 1,963 / 2,048 B RAM · {nrom_cyc/1789773.0:.3f} s RAW ({nrom_cyc:,} cyc) · 100% PARITY"
     bb = draw.textbbox((0, 0), badge, font=f_row_badge)
     bw = (bb[2] - bb[0]) + 24
     draw.rectangle([pad_x, y_row1, pad_x + bw, y_row1 + 36], fill=(255, 115, 0), outline=(16, 16, 24), width=2)
@@ -457,7 +458,7 @@ def build_fig11_nes6502_ppu() -> Path:
     # Bottom footer strip
     fy = img_y + sh + 26
     draw.rectangle([pad_x, fy, W - pad_x, fy + foot_h], fill=(243, 237, 224), outline=(16, 16, 24), width=3)
-    foot_txt = "Unedited 256x240 Ricoh 2A03 + 2C02 captures (Stages 1-4 from $1985 + START timing · STG 03: Neural FX Boss) · Faster 128 KiB 1986 UNROM (0.710 s) in launcher."
+    foot_txt = "Unedited 256x240 Ricoh 2A03 + 2C02 captures (Stages 1-4 from $1985 + START timing · STG 03: Neural FX Boss) · Faster 128 KiB 1986 UNROM (0.602 s) in launcher."
     fb = draw.textbbox((0, 0), foot_txt, font=f_foot)
     draw.text(((W - (fb[2] - fb[0])) // 2, fy + 19), foot_txt, font=f_foot, fill=(16, 16, 24))
 

@@ -257,6 +257,8 @@ elif command -v "${CC:-clang}" >/dev/null 2>&1 || command -v clang >/dev/null 2>
   echo "✅ Deterministic from-scratch ROM rebuild matches shipped NROM-256 & UNROM-128 ROMs 100.000% bit-for-bit!"
   "$C_COMP" -O2 -I. -Wall -Wextra -Werror nes/test_nes_hardware_strict.c -o "$WORK/test_nes_hardware_strict"
   "$WORK/test_nes_hardware_strict" nes/super_giovanni_1985_nrom40k.nes nes/super_giovanni_1986_unrom128k.nes
+  "$C_COMP" -O3 -I. -Wall -Wextra -Werror nes/test_ai_demo_timings.c -o "$WORK/test_ai_demo_timings"
+  "$WORK/test_ai_demo_timings" 10 15 nes/super_giovanni_1985_nrom40k.nes nes/super_giovanni_1986_unrom128k.nes
   "$PYTHON" nes/build_launcher_wasm.py --verify-only
 else
   echo "❌ No C compiler (CC / clang / gcc) found for Stage 7 verification (set SKIP_NES_VERIFY=1 to opt out)." >&2

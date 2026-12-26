@@ -232,13 +232,19 @@ def main() -> None:
         }
     )
 
-    # 2) NES 14x16: Row-Wise Noise vs 1985 NROM-256 vs Training Corpus (200 screens)
-    d = np.load(REPO_ROOT / "nes" / "weights" / "nes6502_nrom32_v2.npz")
-    int_m = {
-        "weights": {k[2:]: d[k].astype(np.int32) for k in d.files if k.startswith("w_")},
-        "biases": {k[2:]: d[k].astype(np.int32) for k in d.files if k.startswith("b_")},
-        "shifts": {k[3:]: int(d[k][0]) for k in d.files if k.startswith("sh_")},
-    }
+    # 2) NES 14x16: Row-Wise Noise vs 1985 NROM-256 vs 1986 UNROM-128 vs Procedural vs Training Corpus
+    train_win_set = {w.tobytes() for lv in [load_tilemap_level(p) for p in sorted((REPO_ROOT / "data" / "giovanni_pro" / "tilemaps").glob("*.txt"))] for c in range(lv.shape[1] - 15) for w in (lv[:, c : c + 16],)}
+
+    def _load_nes_npz(npz_path: Path) -> dict:
+        d = np.load(npz_path)
+        return {
+            "weights": {k[2:]: d[k].astype(np.int32) for k in d.files if k.startswith("w_")},
+            "biases": {k[2:]: d[k].astype(np.int32) for k in d.files if k.startswith("b_")},
+            "shifts": {k[3:]: int(d[k][0]) for k in d.files if k.startswith("sh_")},
+        }
+
+    nrom_m = _load_nes_npz(REPO_ROOT / "nes" / "weights" / "nes6502_nrom32_v2.npz")
+    unrom_m = _load_nes_npz(REPO_ROOT / "nes" / "weights" / "nes6502_unrom64_v2.npz")
 
     z_lut = np.array([-2, -1, -1, 0, 0, 1, 1, 2], dtype=np.int32)
 
@@ -249,13 +255,18 @@ def main() -> None:
             state ^= 0xB400
         return state, state & 0xFF
 
-    for label, mode in [("Row-Wise Noise (14x16, 400)", "noise"), ("1985 40 KiB NROM-256 (14x16, 400)", "nrom")]:
+    for label, mode, int_m in [
+        ("Row-Wise Noise (14x16, 400)", "noise", None),
+        ("1985 40 KiB NROM-256 (14x16, 400)", "nes", nrom_m),
+        ("1986 128 KiB UNROM-128 (14x16, 400)", "nes", unrom_m),
+    ]:
         pe = np.zeros((16, 2), dtype=np.uint8)
         pe[14:, :] = 1
         edge_flat = pe.reshape(-1)
         lfsr = 0x1985
         diff_lvl = 3
-        raw_p = rep_p = tot_t = chg_t = scr_chg = vp = tp = v2 = t2 = 0
+        raw_p = rep_p = tot_t = chg_t = scr_chg = raw_0bp = mem_cnt = vp = tp = v2 = t2 = 0
+        uniq = set()
         for _i in range(400):
             if mode == "noise":
                 raw = np.zeros((14, 16), dtype=np.uint8)
@@ -269,15 +280,22 @@ def main() -> None:
                 raw = run_exact_6502_forward_u5(int_m, z, edge_flat, diff_lvl)
                 diff_lvl = 2 if diff_lvl + 1 == 8 else diff_lvl + 1
             rep = repair_6502_complete(raw)
-            if evaluate_tile_grid(raw).playable:
+            ev_raw = evaluate_tile_grid(raw)
+            ev_rep = evaluate_tile_grid(rep)
+            if ev_raw.playable:
                 raw_p += 1
-            if evaluate_tile_grid(rep).playable:
+            if ev_raw.pipe_integrity >= 1.0:
+                raw_0bp += 1
+            if ev_rep.playable:
                 rep_p += 1
             dn = int(np.sum(raw != rep))
             if dn > 0:
                 scr_chg += 1
             chg_t += dn
             tot_t += raw.size
+            if rep.tobytes() in train_win_set:
+                mem_cnt += 1
+            uniq.add(rep.tobytes())
             a, b = _pipe_integrity(raw)
             vp += a
             tp += b
@@ -296,6 +314,9 @@ def main() -> None:
                 "screens_touched_pct": round(100 * scr_chg / 400, 1),
                 "raw_pipe_integrity_pct": round(100 * vp / max(1, tp), 1),
                 "raw_2x2_corpus_pct": round(100 * v2 / max(1, t2), 1),
+                "raw_0bp_scr_pct": round(100 * raw_0bp / 400, 1),
+                "unique_pct": round(100 * len(uniq) / 400, 1),
+                "train_exact_matches": mem_cnt,
             }
         )
 
@@ -310,7 +331,7 @@ def main() -> None:
         t2 += b
     rows.append(
         {
-            "name": "Training Corpus (14x16, 200)",
+            "name": "Procedural Corpus (14x16, 200)",
             "raw_play_pct": 100.0,
             "rep_play_pct": 100.0,
             "tiles_untouched_pct": 100.0,
@@ -323,10 +344,13 @@ def main() -> None:
     print(f"{'Generator':<36} | {'Raw Play':>8} | {'Rep Play':>8} | {'Untouched':>9} | {'Scr Edit':>8} | {'Raw Pipe':>8} | {'2x2 Corp':>8}")
     print("-" * 102)
     for r in rows:
+        extra = ""
+        if "raw_0bp_scr_pct" in r:
+            extra = f"  [0-BP={r['raw_0bp_scr_pct']:.1f}% uniq={r['unique_pct']:.1f}% mem={r['train_exact_matches']}/400]"
         print(
             f"{r['name']:<36} | {r['raw_play_pct']:>7.1f}% | {r['rep_play_pct']:>7.1f}% | "
             f"{r['tiles_untouched_pct']:>8.2f}% | {r['screens_touched_pct']:>7.1f}% | "
-            f"{r['raw_pipe_integrity_pct']:>7.1f}% | {r['raw_2x2_corpus_pct']:>7.1f}%"
+            f"{r['raw_pipe_integrity_pct']:>7.1f}% | {r['raw_2x2_corpus_pct']:>7.1f}%{extra}"
         )
 
 

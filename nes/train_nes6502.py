@@ -110,6 +110,10 @@ def load_screen_pairs(tilemap_dir: Path, stride: int = 1, metatile_align: bool =
                     # Subsample pipe-free windows at stride=2 to match the 50% parity filter on pipe windows!
                     if (x & 1) != 0:
                         continue
+                # Align gameplay targets to exact NES stage boundary invariants (clear spawn/exit runway,
+                # 2-row solid crust under cols 0/1/15) so the decoder learns them natively instead of relying on Pass 4A/3!
+                tg = tg.copy()
+                tg[GAN_H - GAMEPLAY_H :, :] = repair_6502_complete(gp)
             df = compute_screen_diff(tg[GAN_H - GAMEPLAY_H :, :])
             pe_list.append(pe)
             tg_list.append(tg)
@@ -260,6 +264,33 @@ class NES6502ExactIntDecoder(nn.Module):
         ).view(1, 8)
         return (diff >= thresholds).float()
 
+    @staticmethod
+    def _metatile_sym_d2(w: torch.Tensor, b: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+        """
+        Weight-shared 2x2 metatile-equivariant pipe head for d2 (ConvTranspose2d(12, 10, k=4, s=2, p=1)):
+          - In stride-2 pad-1 ConvTranspose2d, kx=1 writes ox=2*ix and kx=2 writes ox=2*ix+1 from the SAME h_d1[:, iy, ix].
+          - Tying '<' (5) at kx=1 to '>' (6) at kx=2 (and '[' (7) at kx=1 to ']' (8) at kx=2) with zeroed wrong-parity taps
+            makes logit(<, 2*ix) === logit(>, 2*ix+1) and logit([, 2*ix) === logit(], 2*ix+1) bit-for-bit identical,
+            eliminates wrong-parity pipe tiles mathematically, and frees ~250 B of 1985 PRG-ROM!
+        """
+        w_cap = 0.5 * (w[:, 5, :, 1] + w[:, 6, :, 2])  # [12, 4]
+        w_sh = 0.5 * (w[:, 7, :, 1] + w[:, 8, :, 2])   # [12, 4]
+        b_cap = 0.5 * (b[5] + b[6])
+        b_sh = 0.5 * (b[7] + b[8])
+
+        zeros_hw = torch.zeros_like(w[:, 0])           # [12, 4, 4]
+        ch5 = zeros_hw.clone(); ch5[:, :, 1] = w_cap
+        ch6 = zeros_hw.clone(); ch6[:, :, 2] = w_cap
+        ch7 = zeros_hw.clone(); ch7[:, :, 1] = w_sh
+        ch8 = zeros_hw.clone(); ch8[:, :, 2] = w_sh
+
+        w_sym = torch.stack(
+            [w[:, 0], w[:, 1], w[:, 2], w[:, 3], w[:, 4], ch5, ch6, ch7, ch8, w[:, 9]],
+            dim=1,
+        )
+        b_sym = torch.stack([b[0], b[1], b[2], b[3], b[4], b_cap, b_cap, b_sh, b_sh, b[9]], dim=0)
+        return w_sym, b_sym
+
     def forward(self, z: torch.Tensor, prev_edge: torch.Tensor, diff: torch.Tensor, stage: str = "fp32") -> torch.Tensor:
         """
         stage="fp32"   : Smooth FP32 warmup
@@ -276,7 +307,8 @@ class NES6502ExactIntDecoder(nn.Module):
             h = F.relu(self.fc1(h)).reshape(B, 32, 2, 2)
             h = F.relu(self.d0(h))
             h = F.relu(self.d1(h))
-            return self.d2(h)
+            w2, b2 = self._metatile_sym_d2(self.d2.weight, self.d2.bias)
+            return F.conv_transpose2d(h, w2, b2, stride=2, padding=1)
 
         # EXACT 6502 INTEGER-DOMAIN FORWARD PASS (ZERO train/export drift!)
         # Track integer-unit bias directly via dividing real bias by alpha (with STE rounding to int!)
@@ -291,15 +323,16 @@ class NES6502ExactIntDecoder(nn.Module):
 
         def run_deconv_int(x, layer, name, final=False):
             mq, ts = self.qcfg[name]
-            w_ste, _, alpha = ste_quant_pow2(layer.weight, mq, ts)
+            w_eff, b_eff = self._metatile_sym_d2(layer.weight, layer.bias) if final else (layer.weight, layer.bias)
+            w_ste, _, alpha = ste_quant_pow2(w_eff, mq, ts)
             w_q = w_ste / alpha
             if final:
                 # Final d2 head: 4 * dot + int_bias (on 6502: ASL; ASL then add B_D2!)
-                b_scaled = 4.0 * layer.bias / alpha
+                b_scaled = 4.0 * b_eff / alpha
                 b_q = b_scaled + (torch.round(b_scaled) - b_scaled).detach()
                 acc = F.conv_transpose2d(x, w_q, stride=2, padding=1)
                 return (acc * 4.0 + b_q.view(1, -1, 1, 1)) * 0.25  # *0.25 keeps CE temperature clean, doesn't change argmax!
-            b_scaled = layer.bias / alpha
+            b_scaled = b_eff / alpha
             b_q = b_scaled + (torch.round(b_scaled) - b_scaled).detach()
             acc = F.conv_transpose2d(x, w_q, b_q, stride=2, padding=1)
             return ste_u5_fixed_shift(acc, self.shifts[name])
@@ -339,10 +372,11 @@ class NES6502ExactIntDecoder(nn.Module):
         out["shifts"]["d2"] = 0
         for name, layer in [("fc0", self.fc0), ("fc1", self.fc1), ("d0", self.d0), ("d1", self.d1), ("d2", self.d2)]:
             mq, ts = self.qcfg[name]
-            _, q, alpha = ste_quant_pow2(layer.weight, mq, ts)
+            w_eff, b_eff = self._metatile_sym_d2(layer.weight, layer.bias) if name == "d2" else (layer.weight, layer.bias)
+            _, q, alpha = ste_quant_pow2(w_eff, mq, ts)
             out["weights"][name] = q.cpu().numpy().astype(np.int8)
             mult = 4.0 if name == "d2" else 1.0
-            out["biases"][name] = np.round(mult * layer.bias.cpu().numpy() / float(alpha.item())).astype(np.int32)
+            out["biases"][name] = np.round(mult * b_eff.cpu().numpy() / float(alpha.item())).astype(np.int32)
         return out
 
 
@@ -415,20 +449,27 @@ def run_exact_6502_forward_u5(int_model: dict, z_int: np.ndarray, edge_ids_32: n
 
 def _metatile_pipe_loss(probs: torch.Tensor) -> torch.Tensor:
     """
-    Pure metatile-aligned pipe pairing loss on posterior reconstructions [B, 10, 16, 16]:
-      - Matches NES 2C02 2x2 metatile parity & stride-2 ConvTranspose2d even/odd columns
-      - Locks '<' on col 2x to '>' on col 2x+1, and '[' on col 2x to ']' on col 2x+1
+    Posterior-only metatile structural loss on [B, 10, 16, 16]:
+      - Horizontal pair agreement across competing non-pipe classes on pipe metatiles
+      - Vertical pipe continuity (shaft below cap/shaft, grounded to solid crust)
+      - Two-row ground crust agreement (rows 12 & 13 move together without suppressing pits)
     """
     g = probs[:, :, 2:, :]  # [B, 10, 14, 16]
+    p_gnd = g[:, 1]
     p_pl, p_pr, p_sl, p_sr = g[:, 5], g[:, 6], g[:, 7], g[:, 8]
     h_pair = (p_pl[:, :, 0::2] - p_pr[:, :, 1::2]).abs().mean() + (p_sl[:, :, 0::2] - p_sr[:, :, 1::2]).abs().mean()
-    wrong_parity = (
-        p_pl[:, :, 1::2].mean()
-        + p_sl[:, :, 1::2].mean()
-        + p_pr[:, :, 0::2].mean()
-        + p_sr[:, :, 0::2].mean()
+    v_above = (
+        F.relu(p_sl[:, 1:, 0::2] - (p_pl[:, :-1, 0::2] + p_sl[:, :-1, 0::2])).mean()
+        + F.relu(p_sr[:, 1:, 1::2] - (p_pr[:, :-1, 1::2] + p_sr[:, :-1, 1::2])).mean()
+        + p_sl[:, 0, :].mean() + p_sr[:, 0, :].mean()
     )
-    return h_pair + 0.6 * wrong_parity
+    v_below = (
+        F.relu((p_pl[:, :-1, 0::2] + p_sl[:, :-1, 0::2]) - (p_sl[:, 1:, 0::2] + p_gnd[:, 1:, 0::2])).mean()
+        + F.relu((p_pr[:, :-1, 1::2] + p_sr[:, :-1, 1::2]) - (p_sr[:, 1:, 1::2] + p_gnd[:, 1:, 1::2])).mean()
+        + p_pl[:, -1, :].mean() + p_pr[:, -1, :].mean()
+    )
+    gnd_pair = (p_gnd[:, 12, :] - p_gnd[:, 13, :]).abs().mean()
+    return 1.4 * h_pair + 0.55 * (v_above + v_below) + 0.50 * gnd_pair
 
 
 def train_variant(mode: str, pe_oh, tg_oh, diffs):
@@ -439,18 +480,20 @@ def train_variant(mode: str, pe_oh, tg_oh, diffs):
     loader = DataLoader(TensorDataset(pe_oh, tg_oh, diffs), batch_size=128, shuffle=True)
     vae = NES6502VAE(mode=mode)
 
-    # Original proven class weights that yield 100% unique screens and rich pipes/pits/bricks/?/stairs
-    cls_w = torch.tensor([0.56, 0.90, 3.0, 4.8, 5.8, 4.8, 4.8, 3.6, 3.6, 1.45])
+    # Calibrated object weights: preserves 100% unique layouts & rich pipes/pits/bricks/?/stairs while locking crisp ground
+    cls_w = torch.tensor([0.60, 1.05, 2.8, 4.4, 5.4, 4.2, 4.2, 3.6, 3.6, 1.30])
     spatial_w = torch.ones((1, GAN_H, SCREEN_W))
-    spatial_w[:, :, :2] = 2.8
+    spatial_w[:, :, :3] = 2.6        # Clean seam + spawn runway (cols 0..2)
+    spatial_w[:, :, 15] = 2.0        # Clean exit column (col 15)
+    spatial_w[:, 14:16, :] = 2.4     # Crisp 2-row ground crust (gameplay rows 12..13)
 
     opt = torch.optim.AdamW(vae.parameters(), lr=2.8e-3, weight_decay=1e-4)
-    epochs = 80
+    epochs = 110
     sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=epochs, eta_min=1e-4)
 
     for ep in range(epochs):
-        if ep == 24:
-            # Calibrate & LOCK exact integer shifts before 56 epochs of exact-integer-domain QAT!
+        if ep == 30:
+            # Calibrate & LOCK exact integer shifts before 80 epochs of exact-integer-domain QAT!
             vae.eval()
             with torch.no_grad():
                 rng_c = np.random.default_rng(123)
@@ -458,7 +501,7 @@ def train_variant(mode: str, pe_oh, tg_oh, diffs):
                 vae.decoder.calibrate_shifts(torch.randn(len(ci), NZ), pe_oh[ci], diffs[ci])
             print(f"[{mode}] Locked exact 6502 integer shifts: {vae.decoder.shifts}")
 
-        stage = "int_qat" if ep >= 24 else "fp32"
+        stage = "int_qat" if ep >= 30 else "fp32"
         vae.train()
         acc_sum, seam_sum, nb = 0.0, 0.0, 0
         kl_w = 0.010 * min(1.0, (ep + 1) / 15.0)
@@ -484,7 +527,7 @@ def train_variant(mode: str, pe_oh, tg_oh, diffs):
             seam_sum += float((preds[:, :, :2] == tgt_id[:, :, :2]).float().mean().item())
             nb += 1
         sched.step()
-        if ep in (0, 23, 50, epochs - 1):
+        if ep in (0, 29, 70, epochs - 1):
             print(f"[{mode}] Ep {ep+1:2d}/{epochs} ({stage:7s}) | Acc: {100*acc_sum/nb:.2f}% | Seam: {100*seam_sum/nb:.2f}%")
 
     train_sec = time.time() - t0
