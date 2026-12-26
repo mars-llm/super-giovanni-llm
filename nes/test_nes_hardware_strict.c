@@ -333,7 +333,7 @@ static int run_rom_audit(const char *rom_path, const char *tag) {
                 if (n.ppu_ctrl & 0x80) dispatch_nmi_audited(&n);
                 if (booted) {
                     check_oam_8sprite_limit(&n);
-                    if (n.ram[0x079E] == 1 && n.ram[0xF7] == 1 && !pressed_title) {
+                    if (n.ram[0x079E] == 1 && n.ram[0xF7] == 1 && n.ram[0x97] >= 68 && !pressed_title) {
                         n.pad_state = 0x08; pressed_title = 1;
                     } else if (n.ram[0x079E] == 0 && n.ram[0xF7] == 1 && n.ram[0xF8] == 0) {
                         uint8_t want = n.ram[0x07C8] ? 0x02 : 0x08;
@@ -491,8 +491,59 @@ static int run_rom_audit(const char *rom_path, const char *tag) {
         free(n.prg);
     }
 
-    printf("%s [%s] cold_boots=12/12(%s) soft_reset=%s endless=%d/50(uniq=%d,boss=%d) uninit=%d bad_ppu=%d mid2001=%d oam_decay=%d bank7=%d nmi_vbl=%llu/2273 max_spr=%d/8(ovf=%d) min_sp=$%02X\n",
+    /* Timing-Seeded LFSR Entropy Check: START on frame 68 vs frame 101 must yield same Stage 1 & distinct Stage 2! */
+    int timing_entropy_ok = 0;
+    {
+        uint64_t s1[2] = {0, 0}, s2[2] = {0, 0};
+        uint8_t target_f[2] = {68, 101};
+        for (int ti = 0; ti < 2; ti++) {
+            NES n;
+            if (load_rom_raw(&n, rom_path, 0) != 0) return 1;
+            audit_reset();
+            uint64_t next_vbl = 29780ULL, vbl_clr = 0ULL, frame_num = 0ULL;
+            int booted = 0, pressed_t = 0, got = 0;
+            uint8_t prev_done = 0;
+            int64_t budget = 25000000LL;
+            while (got < 2 && budget > 0) {
+                if (vbl_clr && n.cycles >= vbl_clr) { n.ppu_status &= ~0x80; n.in_vblank = 0; vbl_clr = 0; }
+                if (n.cycles >= next_vbl) {
+                    n.ppu_status |= 0x80; n.in_vblank = 1; vbl_clr = next_vbl + 2273ULL;
+                    frame_num++; next_vbl += (frame_num & 1ULL) ? 29781ULL : 29780ULL;
+                    if (n.ppu_ctrl & 0x80) dispatch_nmi_audited(&n);
+                    if (booted) {
+                        if (n.ram[0x079E] == 1 && n.ram[0xF7] == 1 && n.ram[0x97] >= target_f[ti] && !pressed_t) {
+                            n.pad_state = 0x08; pressed_t = 1;
+                        } else if (n.ram[0x079E] == 0 && n.ram[0xF7] == 1 && n.ram[0xF8] == 0) {
+                            uint8_t want = n.ram[0x07C8] ? 0x02 : 0x08;
+                            n.pad_state = (frame_num & 1ULL) ? want : 0x00;
+                        } else {
+                            n.pad_state = 0x00;
+                        }
+                    }
+                }
+                int cyc = step_audited(&n, booted);
+                if (cyc < 0) { failures++; break; }
+                budget -= cyc;
+                if (!booted && (n.ppu_ctrl & 0x80)) { booted = 1; prev_done = n.ram[0xFE]; }
+                if (booted && n.ram[0xFE] != prev_done) {
+                    prev_done = n.ram[0xFE];
+                    uint64_t h = hash_224(&n.ram[0x0100]);
+                    if (got == 0) s1[ti] = h; else s2[ti] = h;
+                    got++;
+                }
+            }
+            free(n.prg);
+        }
+        if (s1[0] != 0 && s1[0] == s1[1] && s2[0] != 0 && s2[1] != 0 && s2[0] != s2[1]) {
+            timing_entropy_ok = 1;
+        } else {
+            failures++;
+        }
+    }
+
+    printf("%s [%s] cold_boots=12/12(%s) soft_reset=%s timing_entropy=%s endless=%d/50(uniq=%d,boss=%d) uninit=%d bad_ppu=%d mid2001=%d oam_decay=%d bank7=%d nmi_vbl=%llu/2273 max_spr=%d/8(ovf=%d) min_sp=$%02X\n",
            failures == 0 ? "✅" : "❌", tag, all_match ? "bit-exact" : "DRIFT", soft_ok ? "6/6" : "FAIL",
+           timing_entropy_ok ? "PASS" : "FAIL",
            cur_s, unique_cnt, boss_stages, any_uninit, any_bad_ppu, any_mid2001, any_oam_decay, any_nmi_bank,
            (unsigned long long)(end_nmi_off > worst_nmi_off ? end_nmi_off : worst_nmi_off),
            end_max_spr > worst_spr ? end_max_spr : worst_spr, total_ovf_frames, final_min_sp);

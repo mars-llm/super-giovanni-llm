@@ -3,7 +3,7 @@
 # Copyright (c) 2026 Marsmensch <marsmensch+928334@users.noreply.github.com>
 # Pre-configured Super Giovanni 1985/1986 NES ROM Launcher
 # Supports:
-#   1) Zero-install built-in cycle-accurate Ricoh 2A03 (6502 + 4-ch APU) + 2C02 PPU Web Launcher (default)
+#   1) Zero-install built-in cycle-timed Ricoh 2A03 (6502 + 4-ch APU) + frame-snapshot 2C02 PPU Web Launcher (default)
 #   2) Native macOS/Linux emulators (Mesen, OpenEmu, RetroArch + retroarch_giovanni.cfg, FCEUX) via --native
 #
 # Usage:

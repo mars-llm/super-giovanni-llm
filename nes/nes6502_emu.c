@@ -756,6 +756,8 @@ int main(int argc, char **argv) {
     int pt_boss_saw_leap = 0, pt_boss_landed_shake = 0, pt_boss_spawned_ember = 0;
     int pt_boss_stage_frames = 0;
     int pt_frames = 0, title_vbl = 0, title_dumped = 0;
+    int prev_in_title = 0, saw_title_exit = 0;
+    uint8_t start_pl_frame = 0;
     int rec_vbl = 0, rec_frame = 0, rec_screen_vbl = 0;
     uint64_t last_inf_cycles = 0;
     int target_screens = record ? (max_screens + 1) : max_screens;
@@ -935,8 +937,17 @@ int main(int argc, char **argv) {
                 last_seen_gen = nes.ram[0xFE];
                 last_seen_raw = nes.ram[0xFC];
                 prev_telem_start = nes.ram[0xFD];
+                prev_in_title = (nes.ram[0x079E] == 1);
             }
             continue;
+        }
+        if (!saw_title_exit) {
+            int cur_in_title = (nes.ram[0x079E] == 1);
+            if (prev_in_title && !cur_in_title) {
+                start_pl_frame = nes.ram[0x97];
+                saw_title_exit = 1;
+            }
+            prev_in_title = cur_in_title;
         }
 
         /* Track exact start (0->1) and finish (1->0) of preemptive background neural inference ($00FD) */
@@ -976,8 +987,8 @@ int main(int argc, char **argv) {
 
                 if (!first_out) printf(",\n");
                 first_out = 0;
-                printf("  {\"screen\": %d, \"cycles\": %llu, \"sec_1_79mhz\": %.4f, \"frames_60hz\": %.1f, \"apu_writes\": %u, \"bad_ppu_writes\": %u, \"bad_oam_enables\": %u, \"min_sp\": \"0x%02X\", \"z_hex\": \"%02X%02X%02X%02X%02X%02X%02X%02X%02X%02X%02X%02X%02X%02X%02X%02X\", \"ppm\": \"%s\", \"raw_tiles_bin\": \"%s\", \"tiles_bin\": \"%s\"}",
-                       nes.screen_count, (unsigned long long)elapsed, sec_6502, sec_6502 * 60.0, nes.apu_writes, nes.bad_ppu_writes, nes.bad_oam_enables, nes.min_sp,
+                printf("  {\"screen\": %d, \"cycles\": %llu, \"sec_1_79mhz\": %.4f, \"frames_60hz\": %.1f, \"apu_writes\": %u, \"bad_ppu_writes\": %u, \"bad_oam_enables\": %u, \"min_sp\": \"0x%02X\", \"start_pl_frame\": %u, \"z_hex\": \"%02X%02X%02X%02X%02X%02X%02X%02X%02X%02X%02X%02X%02X%02X%02X%02X\", \"ppm\": \"%s\", \"raw_tiles_bin\": \"%s\", \"tiles_bin\": \"%s\"}",
+                       nes.screen_count, (unsigned long long)elapsed, sec_6502, sec_6502 * 60.0, nes.apu_writes, nes.bad_ppu_writes, nes.bad_oam_enables, nes.min_sp, (unsigned)start_pl_frame,
                        nes.ram[0x07B4], nes.ram[0x07B5], nes.ram[0x07B6], nes.ram[0x07B7],
                        nes.ram[0x07B8], nes.ram[0x07B9], nes.ram[0x07BA], nes.ram[0x07BB],
                        nes.ram[0x07BC], nes.ram[0x07BD], nes.ram[0x07BE], nes.ram[0x07BF],

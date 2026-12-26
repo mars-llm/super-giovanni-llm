@@ -2,7 +2,7 @@
 # Copyright (c) 2026 Marsmensch <marsmensch+928334@users.noreply.github.com>
 """
 Record an authentic, real-time animated GIF of the playable 1985 40 KB NROM-256 (or 1986 128 KB stock UNROM-128)
-NES cartridge running live through the cycle-accurate Ricoh 2A03 (MOS 6502) + 2C02 PPU emulator.
+NES cartridge running live through the cycle-timed Ricoh 2A03 (MOS 6502) + frame-snapshot 2C02 PPU emulator.
 
 Shows real 60-FPS gameplay (sampled at exact 20 FPS = 50 ms/frame real-time pacing — zero speed-up!)
 interleaved with real-time 6502 neural inference telemetry (exact live 6502 cycle count ticking up

@@ -9,7 +9,7 @@ Unified long-form English engineering article written for **X Articles** with th
 
 ## Unified 10-Figure Option C GES-85 Visual Suite (`docs/assets/`)
 
-- **FIG. 01** (`docs/assets/fig11_nes6502_ppu_proof.png`) — Unedited cycle-accurate 1985 `40 KiB` NROM-256 (`0.961 s`) 2C02 PPU captures (primary target proof)
+- **FIG. 01** (`docs/assets/fig11_nes6502_ppu_proof.png`) — Unedited 1985 `40 KiB` NROM-256 (`0.961 s`) 2C02 PPU captures (primary target proof)
 - **FIG. 02** (`docs/assets/fig01_pixels_vs_tiles.png`) — Pixel Space (`49,152` RGB numbers) vs. NES-Native Tile Space (`448` discrete symbols)
 - **FIG. 03** (`docs/assets/public_dataset_preview.png`) — Original synthetic training strips (`data/giovanni_public/`)
 - **FIG. 04** (`docs/assets/tile_vae_multibiome.png`) — Four pixel-exact 8-bit biomes rendered live from the trained tile decoder

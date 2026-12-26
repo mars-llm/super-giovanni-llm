@@ -1816,6 +1816,8 @@ def _emit_common_engine(
     asm.op("LDA", "zp", EDGE_PRESS); asm.op("AND", "imm", 0x09); asm.op("BEQ", "rel", "t_anim")
     asm.op("LDA", "abs", TITLE_CUR); asm.op("STA", "zp", GAME_MODE)
     asm.op("LDA", "imm", 0); asm.op("STA", "abs", IN_TITLE)
+    # Mix exact 1/60 s Title-Screen START timing into 16-bit Galois LFSR (bit 0=1 guarantees nonzero!)
+    asm.op("LDA", "zp", PL_FRAME); asm.op("EOR", "zp", LFSR_L); asm.op("ORA", "imm", 1); asm.op("STA", "zp", LFSR_L)
     asm.op("LDA", "imm", 1); asm.op("STA", "zp", FLIP_REQ)
     asm.op("RTS")
     asm.label("t_anim")
@@ -4832,6 +4834,9 @@ def verify_roms_parity_and_playtest(num_screens: int = 8, out_dir: Path = NES_DI
                     edge_ids[4 + r * 2] = py_rep[r, 14]
                     edge_ids[4 + r * 2 + 1] = py_rep[r, 15]
                 diff_lvl = 2 if diff_lvl + 1 == 8 else diff_lvl + 1
+                if si == 0 and "start_pl_frame" in sc:
+                    sf = int(sc["start_pl_frame"]) & 0xFF
+                    lfsr = (lfsr & 0xFF00) | (((lfsr & 0xFF) ^ sf) | 1)
 
             # 2) Interactive 3-screen Playtest (incl. Stage 3 Boss + UNROM CHR-RAM byte-for-byte parity!)
             pt_res = subprocess.run(

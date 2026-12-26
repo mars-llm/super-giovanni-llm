@@ -1,26 +1,26 @@
 # The 1985 Cartridge Challenge: Live Neural Level Generation in a 40 KiB NES ROM
 
-*Play an unmodified 1985 40 KiB NES cartridge that invents endless stages in 0.96 seconds with zero multiplies — then read how a 9.32M-parameter network shrank to 1985 silicon.*
+*Play a 1985 40 KiB NROM-256 cartridge that pre-forges endless stages in ~1.0 s with zero multiplies — and read why I replaced a 6.52M-parameter Pixel-GAN with a 34k-parameter multiply-free tile decoder.*
 
 ---
 
 If you grew up near a 1980s television, you know the rhythm of an 8-bit side-scroller by heart: green warp pipes, floating `?` bonus blocks, brick staircases, and crisp pixel-exact jumps (*Super Mario Bros.*, © Nintendo, defined that template on a `40 KiB` cartridge in 1985).
 
-I wanted to test one strict engineering question. Could an **unmodified 1985 Nintendo Entertainment System** — a `1.789773 MHz` 8-bit **[MOS 6502](https://en.wikipedia.org/wiki/MOS_Technology_6502)** CPU with **zero hardware multiply instruction**, **`2,048 bytes` of internal RAM**, and a **`40 KiB` `NROM-256` cartridge** — run a live neural network that invents endless, playable platformer stages while you play?
+I wanted to test one strict engineering question. Could an **unmodified 1985 Nintendo Entertainment System** — a `1.789773 MHz` 8-bit **[MOS 6502](https://en.wikipedia.org/wiki/MOS_Technology_6502)** CPU with **zero hardware multiply instruction**, **`2,048 bytes` of internal RAM**, and a **`40 KiB` `NROM-256` cartridge** — run a live neural network that generates endless, playable platformer stages while you play? *(Note: despite `llm` in the repository URL, this project uses compact convolutional Tile-VAEs and quantized neural decoders — not a Large Language Model.)*
 
 Here is the finished result first: unedited `256×240` framebuffers captured straight off the compiled **1985 `40 KiB` `NROM-256` cartridge** running live 6502 neural inference with zero multiplications, zero coprocessors, and zero pre-rendered stages.
 
-[MEDIA: `docs/assets/fig11_nes6502_ppu_proof.png` — Fig. 01: Unedited cycle-accurate 256×240 Ricoh 2A03 + 2C02 PPU captures (Stages 1–4 from LFSR seed `$1985`) from the playable 1985 `40 KiB` NROM-256 cartridge (`32,749 / 32,762 B` PRG, `1,963 / 2,048 B` RAM, `0.961 s` background forge, `0` multiplies); Stage 3 shows live Neural Cyber-Twilight FX with Storm-Wyvern]
+[MEDIA: `docs/assets/fig11_nes6502_ppu_proof.png` — Fig. 01: Unedited 256×240 framebuffers captured from the compiled 1985 `40 KiB` NROM-256 cartridge (`32,757 / 32,762 B` PRG, `1,963 / 2,048 B` RAM, `0.961 s` raw 6502 compute / `~1.0 s` live background forge, `0` multiplies); Stage 3 shows live Neural Cyber-Twilight FX with Storm-Wyvern]
 
 You can boot this exact compiled 1985 cartridge right above (or full-screen in the [1985 NES Launcher](https://mars-llm.github.io/super-giovanni-llm/nes/launcher/), or download the `.nes` file for Mesen or an EverDrive) — all code, training scripts, and ROM builders live in [mars-llm/super-giovanni-llm](https://github.com/mars-llm/super-giovanni-llm).
 
 Reaching bare 1985 silicon did not happen in one jump. It took four deliberate milestones, where each intermediate tool solved one obstacle on the road to `40 KiB`:
-1. **Abandoning pixels for NES-native tiles:** Replacing a 9.32M-parameter RGB image generator (`49,152` floats) with a 10-class discrete tile grid.
-2. **Shrinking a synthetic Tile-VAE to cartridge scale:** Compressing weights from `3.60 MiB` FP32 down to `91.5 KiB` QAT-INT4 through bottleneck funnels, BatchNorm folding, and low-bit quantization.
+1. **Abandoning pixels for NES-native tiles:** Replacing a `6.52M`-parameter RGB image generator (`9.32M` total with critic, predicting `49,152` color floats) with a 10-class discrete tile grid.
+2. **Compressing a synthetic Tile-VAE to cartridge scale:** Shrinking a purpose-built `169,794`-parameter conditioned tile decoder from `3.60 MiB` FP32 down to `91.5 KiB` QAT-INT4 through bottleneck funnels, BatchNorm folding, and low-bit quantization.
 3. **Proving live streaming and jump math in a `98.4 KiB` WebAssembly browser prototype:** Validating zero-dependency integer inference (`0.068 ms`) and a `0.1 ms` kinematic jump guardrail before writing a single line of 6502 assembly *(you can play this browser milestone live too!)*.
-4. **Compiling weights directly into 3-cycle 6502 `ADC` opcodes:** Removing every multiply instruction and fitting the entire neural decoder, guardrail, game engine, bosses, AI Auto-Demo, and 4-channel audio inside `32,749 / 32,762 B` of 1985 PRG-ROM and `1,963 / 2,048 B` of stock RAM.
+4. **Training a `34,126`-parameter 6502 decoder (`12,844` active weights):** Removing every multiply instruction, compiling the hot outer layers (`81.8%` of non-zero ops) into 3-cycle Zero-Page `ADC`/`SBC` opcodes, and fitting the decoder, guardrail, game engine, bosses, AI Auto-Demo, and 4-channel audio inside `32,757 / 32,762 B` of 1985 PRG-ROM and `1,963 / 2,048 B` of stock RAM.
 
-Everything shipped in this project is **100% original and synthetic**. I wrote the procedural training data generator, `16×16` pixel-art tiles, C99 WASM kernel, 6502 ROM compiler, and 4-channel chiptune engine from scratch — verifiable from empty folders in ~30 seconds.
+Everything shipped in this project is **100% original and synthetic**. I wrote the procedural training data generator, `16×16` pixel-art tiles, C99 WASM kernel, 6502 ROM compiler, and 4-channel chiptune engine from scratch — backed by a ~30-second verification script that runs throwaway smoke training from empty folders and rebuilds both `.nes` ROMs bit-for-bit from tracked QAT weight files (full from-zero training scripts included).
 
 ---
 
@@ -38,11 +38,11 @@ Before building my synthetic tile pipeline, I ran three local diagnostic tests o
 
 Two quick fixes squeezed the best possible output out of pixel space: switching from `BOX` averaging to [nearest-neighbor interpolation](https://en.wikipedia.org/wiki/Nearest-neighbor_interpolation) restored 11 sharp colors from 341 muddy blends, and replacing a single global critic score with a 65-patch **PatchGAN** balanced training (`D: 1.098 / G: 0.722`).
 
-Even then, pixel space was a dead end for a `40 KiB` console. A 9.32-million-parameter network spent two hours predicting `64 × 256 × 3 = 49,152` continuous color floats just to repaint repeating `16×16` bricks — and a PNG carries no solid-ground map, no collision grid, and no way to check if a jump is possible.
+Even then, pixel space was a dead end for a `40 KiB` console. A `6.52M`-parameter generator (`9.32M` total with its `2.79M` discriminator) spent two hours predicting `64 × 256 × 3 = 49,152` continuous color floats just to repaint repeating `16×16` bricks — and a PNG carries no solid-ground map, no collision grid, and no way to check if a jump is possible.
 
 [MEDIA: `docs/assets/fig01_pixels_vs_tiles.png` — Fig. 02: Pixel Space (`49,152` RGB numbers, blurry edges, unplayable PNG) vs. NES-Native Tile Space (`448` discrete symbols, crisp `16×16` art, and exact collision boxes for free)]
 
-A real 1985 console never stores pixels for a stage. It stores a compact **grid of discrete tile IDs** drawn from a tiny alphabet (`10` symbols: sky, ground, brick, `?` bonus block, staircase block, four pipe pieces, and coin). Moving from `49,152` RGB floats to discrete tile IDs cut training time by `~145×` and gave me exact collision geometry for free.
+A real 1985 console never stores pixels for a stage. It stores a compact **grid of discrete tile IDs** drawn from a tiny alphabet (`10` symbols: sky, ground, brick, `?` bonus block, staircase block, four pipe pieces, and coin). Moving from `49,152` RGB floats to discrete tile IDs made training dramatically faster (minutes or seconds instead of hours) and gave me exact collision geometry for free.
 
 ---
 
@@ -54,13 +54,13 @@ To train cleanly without copyrighted maps, I built a procedural generator that c
 
 [MEDIA: `docs/assets/public_dataset_preview.png` — Fig. 03: Four sample strips from my 100% original synthetic dataset (`data/giovanni_public/`), built from scratch with zero copyrighted maps or sprites]
 
-### Tile-GAN Collapsed; Tile-VAE Trained in 49 Seconds
+### Why I Chose a Tile-VAE Over a Tile-GAN
 
-A tile-space GAN still collapsed on discrete one-hot grids (`D ≈ 0.04`). Switching to a Convolutional **[Variational Autoencoder (VAE)](https://en.wikipedia.org/wiki/Variational_autoencoder)** trained stably with [cross-entropy](https://en.wikipedia.org/wiki/Cross-entropy) loss in **49.3 seconds** on the same M4 laptop (`~145×` faster than the Pixel-GAN). Because the model predicts tile IDs rather than RGB pixels, rendering across **Overworld, Underground, Night, and Castle** is a pure `16×16` sprite lookup.
+Prior work showed that GANs *can* learn discrete one-hot Mario tile grids when carefully tuned (notably [Volz et al., GECCO 2018](https://arxiv.org/abs/1805.00728), which trained a WGAN on one-hot tile chunks). In my own experiments, a quick tile-space GAN collapsed early (`D ≈ 0.04`), whereas a Convolutional **[Variational Autoencoder (VAE)](https://en.wikipedia.org/wiki/Variational_autoencoder)** trained stably with [cross-entropy](https://en.wikipedia.org/wiki/Cross-entropy) loss in **49.3 seconds** (60 epochs on M4, vs. ~2 hours for the 150-epoch RGB Pixel-GAN) with zero adversarial tuning. Because the model predicts tile IDs rather than RGB pixels, rendering across **Overworld, Underground, Night, and Castle** is a pure `16×16` sprite lookup.
 
 [MEDIA: `docs/assets/tile_vae_multibiome.png` — Fig. 04: Selected, pipe-repaired outputs from the trained tile decoder (seeds `101`, `204`, `318`, `427`) rendered across four 8-bit biomes through my procedural `16×16` sprite atlas]
 
-### Shrinking 3.60 MiB Down to 91.5 KiB
+### Compressing the Decoder & Testing Against a Random Noise Baseline
 
 To get anywhere near a 1985 cartridge budget, every layer had to earn its bytes. After training, I keep only the standalone **Conditioned Tile Decoder** (`169,794` parameters total).
 
@@ -71,13 +71,18 @@ Three compression discoveries paved the way straight to 6502 hardware:
 2. **BatchNorm folding + full-graph quantization (`456 KiB → 172 KiB`):** Inspecting the `456 KiB` INT8 [ONNX](https://onnx.ai/) export revealed that ONNX dynamic quantization had left all three `ConvTranspose2d` layers uncompressed in FP32 (`375 KiB`). Folding BatchNorm directly into the weights and quantizing all five layers to symmetric `int8` dropped the weights to **`172.0 KiB`**.
 3. **4-bit Quantization-Aware Fine-Tuning (`172 KiB → 91.53 KiB`):** Running 45 epochs of QAT down to symmetric **4-bit `int4` (`-7..7`, two weights per byte)** on the four main layers and `int8` on the `3.75 KiB` tile head — with `uint8` ReLU activations matching round-to-nearest-even math — lifted accuracy back to `99.15%` (`99.51%` seam accuracy) and hit **`89,600 / 89,600` (`100.000%`) exact tile parity** vs. PyTorch QAT and scalar C99.
 
-| Variant | Payload | Parity | Speed (`p50/p99`) | 1st-Try | Retry / FB *(1k)* | Broken Pipes | Unique |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| `c48_fp32` (ONNX) | `3.60 MiB` *(model)* | `100.00%` *(FP32)* | `0.19 / 0.31 ms` *(ORT)* | `88.6%` | `47 / 67` | `0` | `93.4%` |
-| `c32_int8` (ONNX) | `1.02 MiB` *(model)* | `99.78%` *(FP32)* | `0.11 / 0.18 ms` *(ORT)* | `93.3%` | `34 / 33` | `0` | `96.8%` |
-| `c24_b64_int8` (ONNX) | `456 KiB` *(model)* | `99.73%` *(FP32)* | `0.05 / 0.06 ms` *(ORT)* | `89.9%` | `40 / 61` | `0` | `93.7%` |
-| `c24_b64` INT8 (v1 μWASM) | `181.2 KiB` *(172 + 9.2)* | `99.77%` *(FP32)* | `0.19 / 0.25 ms` *(V8)* | `99.0%` *(BFS)* | `8 / 2` | `0` | `99.9%` |
-| **`c24_b64` QAT-INT4 (v2 μWASM)** | **`98.4 KiB`** *(91.5 + 6.9)* | **`100.00%`** *(QAT & C99)* | **`0.068 / 0.20 ms`** *(V8)* | **`99.8%`** *(2-row BFS)* | **`2 / 0`** | **`0`** | **`100.0%`** |
+Playability *after* repair is not enough on its own: a strong repair pass can make even random noise mostly solvable. To separate learned structure from rule-based repair fairly, [`src/benchmark_baselines.py`](https://github.com/mars-llm/super-giovanni-llm/blob/main/src/benchmark_baselines.py) evaluates every shipped model and a **row-wise training-frequency noise baseline** under the **exact same current validator**, reporting both raw (zero-repair) and repaired metrics:
+
+| Generator *(Same Validator)* | Payload | Raw Playable | Repaired Playable | Tiles Untouched *(Scr Edit)* | Raw Valid Pipes | Raw `2×2` Corpus |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| Row-Wise Noise (`14×32`, 1k) | `0 B` | `4.1%` | `99.6%` | `91.84%` *(100%)* | `0.0%` | `70.0%` |
+| `456 KiB` INT8 ONNX (`14×32`, 1k) | `456 KiB` *(+14.5 MiB ORT)* | `91.6%` | `99.4%` | `99.00%` *(75.9%)* | `70.0%` | `90.7%` |
+| **`98.4 KiB` QAT-INT4 μWASM (`14×32`, 1k)** | **`98.4 KiB`** *(zero deps)* | **`90.8%`** | **`99.6%`** | **`98.91%`** *(79.3%)* | **`72.4%`** | **`90.0%`** |
+| Row-Wise Noise (`14×16`, 200) | `0 B` | `48.5%` | `77.0%` | `94.25%` *(100%)* | `0.0%` | `70.2%` |
+| **1985 `40 KiB` NROM-256 (`14×16`, 200)** | **`32.0 KiB`** *(whole ROM)* | **`99.5%`** | **`100.0%`** | **`98.26%`** *(90.5%)* | **`45.8%`** | **`83.8%`** |
+| Training Corpus (`14×16`, 200) | — | `100.0%` | `100.0%` | `100.00%` *(0%)* | `91.9%` | `97.8%` |
+
+Under the same repair pass, pure row-wise noise still hits `99.6%` repaired browser playability — yet its raw playability is **`4.1%`** and its raw paired-pipe precision is **`0.0%`**. By contrast, the `98.4 KiB` Micro-WASM decoder matches the `456 KiB` ONNX reference (`90.8%` vs. `91.6%` raw playable; `72.4%` vs. `70.0%` raw intact pipes; `90.0%` vs. `90.7%` raw `2×2` corpus match) at `4.6×` smaller model size and zero external runtime dependencies.
 
 [MEDIA: `docs/assets/fig05_pareto_frontier.png` — Fig. 06: Measured compression progression from 3.60 MiB FP32 ONNX down to 456 KiB ONNX, 181 KiB v1 INT8 Micro-WASM, and 98.4 KiB combined v2 QAT-INT4 Micro-WASM]
 
@@ -105,7 +110,7 @@ Locking a `0.1 ms` deterministic guardrail directly to Giovanni's jump arc (`4.6
 
 [MEDIA: `docs/assets/fig04_jump_arc_kinematics.png` — Fig. 10: Field guide to Giovanni's 4.62-tile (`74 px`) jump arc and `0.1 ms` guardrail — clearing a 4-tile pipe, auto-trimming a raw 5-tile pipe, and clearing low head-bonk bricks across a 3-tile pit]
 
-Across a reproducible **1,000-chunk marathon (`32,000` tiles, `999` seams)**, the `98.4 KiB` prototype reached **`99.8%` (`998 / 1,000`) first-try playability**, `2` retried, **`0` fallbacks**, **`0` broken pipes**, and **`100.0%` unique chunks** (`1,995 / 2,000` first-try and `0` fallbacks across 2,000 chunks). That proved the architecture was ready for real 1985 silicon.
+Across a reproducible **1,000-chunk marathon (`448,000` tiles, `999` seams)**, **`98.91%` of all tiles** (`95.88%` of non-sky tiles) come untouched straight from the `169,794`-parameter QAT-INT4 decoder; the guardrail edits only **`1.09%` of tiles**, lifting raw zero-repair playability from **`90.8%` (`908 / 1,000`)** to **`99.6%–99.8%` first-try playability**, **`0` fallbacks**, **`0` broken pipes**, and **`100.0%` unique chunks** (`1,995 / 2,000` first-try and `0` fallbacks across 2,000 chunks). That proved the architecture was ready for real 1985 silicon.
 
 ---
 
@@ -115,33 +120,35 @@ With tile-space generation, low-bit QAT, sparse seam conditioning, and determini
 
 Running standard matrix multiplication on a `1.79 MHz` 6502 would freeze the screen for tens of seconds. Four hardware-native design choices broke that wall:
 
-1. **Compile weights straight into 3-cycle Zero-Page `ADC` opcodes (`0` multiplies):** Instead of treating weights as passive data in a loop, I trained a compact 5-layer decoder ([`nes/train_nes6502.py`](https://github.com/mars-llm/super-giovanni-llm/blob/main/nes/train_nes6502.py), `14×16` screen grids, balanced object weights for pipes, bricks, `?` blocks, and staircases) with exact locked-shift **`uint5 [0..31]` activations** and **ternary `{-1, 0, +1}` / 5-level `{-2..+2}` weights**, then compiled every non-zero weight in [`nes/build_nes6502_rom.py`](https://github.com/mars-llm/super-giovanni-llm/blob/main/nes/build_nes6502_rom.py) directly into a 2-byte Zero-Page `ADC` instruction executing in **3 CPU cycles** with **zero multiplications**. Zero weights emit zero bytes and burn zero cycles. `±2` weights fold through 1-byte `ASL A` shifts, and summing up to 8 `uint5` terms stays `<= 248 <= 255` with zero 8-bit overflow.
+1. **Compile hot outer layers into 3-cycle Zero-Page `ADC` opcodes (`0` multiplies anywhere):** I trained a separate, purpose-built 5-layer decoder from scratch ([`nes/train_nes6502.py`](https://github.com/mars-llm/super-giovanni-llm/blob/main/nes/train_nes6502.py), `34,126` parameters — `12,844` active non-zero weights after `62.1%` sparsity pruning — outputting `14×16` screen grids) using exact locked-shift **`uint5 [0..31]` activations** and **ternary `{-1, 0, +1}` / 5-level `{-2..+2}` weights**. To fit `32 KiB`, [`nes/build_nes6502_rom.py`](https://github.com/mars-llm/super-giovanni-llm/blob/main/nes/build_nes6502_rom.py) compiles the two spatially expensive outer layers (`D1` and `D2` — `3,279 / 12,844` = `25.5%` of non-zero weights, which execute **`111,792 / 136,612` = `81.8%` of all non-zero runtime operations**) straight into unrolled 2-byte Zero-Page `ADC`/`SBC` instructions (`3` cycles each; `±2` folded via 1-byte `ASL A`; zero weights emit nothing). The smaller inner layers (`FC0`, 2-bit packed `FC1`, and `D0` — `18.2%` of runtime ops) stay as compact loop-decoded tables that still execute with **zero multiplications**.
 2. **Ping-pong neural buffers inside `2,048 B` of stock RAM:** Reusing two disjoint scratch buffers (`BUF_A` + `BUF_B` = `1,152 B` peak) while the active screen lives in `224 B` (`LIVE_MAP` at `$0100–$01DF`) packs the neural network, gameplay state, OAM sprite shadow, Zero Page, and stack into **`1,963 / 2,048 bytes` (`85 B` free)**.
-3. **Preemptive VBlank multitasking (zero wait between screens):** The 60-Hz gameplay loop and 4-channel Ricoh 2A03 hardware audio execute inside VBlank NMI (`~5–10%` CPU). Meanwhile, the main thread continuously pre-forges Stage `N+1` in the background in **`0.961 seconds`** (`0.96–1.03 s` live during gameplay) — roughly `3×` faster than Giovanni crosses a screen. Reaching the right edge triggers an instant **2-frame (`~33 ms`) flip-screen stage swap** with unbroken chiptunes.
-4. **Full 1985 game + 4-pass guardrail inside `32,749 / 32,762 B` PRG-ROM:** Packing `FC1` and five cold `D0` taps in 2-bit ternary leaves room for a 4-pass 6502 pipe/pit/chimney guardrail (`0` broken pipes, `0` cages), 5 animated Pixel-Bot poses, stage-paced regular enemies, neural-driven Super-Enemies (`Mecha-King Shroom` & `Storm-Wyvern` with 2C02 weather FX), a pit-safe 6502 `AI AUTO-DEMO` (`0` pit deaths and `0` Game Overs across 25 continuous stages), a live `START` Pause Neural Network Schematic on Nametable 1, and a riveted `GAME OVER` screen — with **13 bytes to spare** before the 6502 hardware vectors.
+3. **Preemptive background forging + timing-seeded runs (zero wait between screens):** Pure 6502 neural inference takes **`0.961 seconds`** (`1,719,963` cycles at `1.789773 MHz`). During live 60-FPS gameplay, VBlank NMI runs physics, PPU updates, and 4-channel Ricoh 2A03 audio (`~5–10%` CPU overhead), while the main thread uses the remaining idle CPU time to finish forging Stage `N+1` in **`~0.98–1.03 s` wall-clock** — roughly **`1.8×` faster than walking** across a screen (`~1.87 s` at `2 px/frame`) and still **`~1.2×` ahead of full-speed sprinting** (`~1.24 s` at `3 px/frame`). Cold power-on pre-forges Stage 1 from `$1985` on the Title Screen, then XORs your exact 1/60 s `START` press frame counter into the 16-bit Galois LFSR (`| 1` nonzero guard) so every human session explores a distinct branch of the 65,535-seed sequence. Reaching the right edge triggers an instant **2-frame (`~33 ms`) flip-screen stage swap** with unbroken chiptunes.
+4. **Neural geometry first, lightweight `1.74%` guardrail second (`32,757 / 32,762 B` PRG-ROM):** Across 200 chained 1985 `NROM-256` screens (`44,800` tiles), **`98.26%` of all tiles come untouched straight from the 6502 neural decoder**, raw zero-repair playability is **`99.5%`**, and raw paired-pipe precision is **`45.8%`** (vs. `0.0%` for row-wise random noise). The 4-pass 6502 pipe/pit/chimney guardrail edits only **`1.74%` of tiles** (~`3.9` tiles per screen, touching at least one edge tile or incomplete pipe stub on `90.5%` of screens) to enforce `0` broken pipes, `0` cages, and `100.0%` playability. Alongside the neural engine sit 5 animated Pixel-Bot poses, stage-paced enemies, neural-driven Super-Enemies (`Mecha-King Shroom` & `Storm-Wyvern` with 2C02 weather FX), a compact reactive 6502 `AI AUTO-DEMO` with pit-safe navigation (rare pit falls, though enemies and bosses can still end runs depending on timing), a live `START` Pause Neural Network Schematic on Nametable 1, and a riveted `GAME OVER` screen — leaving **5 bytes free** before the 6502 hardware vectors.
 
-[MEDIA: `docs/assets/super_giovanni_1985_6502_live.gif` — Live 20 FPS cycle-accurate capture of the compiled 1985 `40 KiB` NROM-256 cartridge: Title Banner, `1P PLAY`, Stage 3 Neural Cyber-Twilight FX with Storm-Wyvern, and `SELECT` 6502 AI Auto-Demo running inside `1,963 / 2,048 B` stock RAM with zero multiplications]
+*(Why train a neural net when the synthetic data came from a procedural script? Porting that procedural generator directly to 6502 would be smaller and simpler — the engineering question here was specifically whether a learned, data-trained neural decoder can run live inside 1985 `40 KiB` / `2 KiB` RAM limits at all.)*
 
-*(Verification disclosure: the compiled iNES 1.0 ROM is verified from cold randomized power-on reset inside my cycle-accurate Ricoh 2A03 + 2C02 PPU emulator — `100.000%` raw and repaired bit parity, `12/12` cold boots, `6/6` live soft resets, `50/50` unique endless stages, `0` uninitialized RAM reads, `0` mid-frame PPU writes, `0` decayed 2C02G OAM enables. It is ready for Mesen or an EverDrive N8 and has not yet been filmed on a physical NES-001 PCB.)*
+[MEDIA: `docs/assets/super_giovanni_1985_6502_live.gif` — Live 20 FPS real-time capture of the compiled 1985 `40 KiB` NROM-256 cartridge: Title Banner, `1P PLAY`, Stage 3 Neural Cyber-Twilight FX with Storm-Wyvern, and `SELECT` 6502 AI Auto-Demo running inside `1,963 / 2,048 B` stock RAM with zero multiplications]
 
-You can boot the exact `40 KiB` 1985 cartridge right above or full-screen in my `27.9 KiB` cycle-accurate WASM emulator at the [1985 NES 6502 Launcher](https://mars-llm.github.io/super-giovanni-llm/nes/launcher/) *(for comparison, you can also switch to the optional faster **1986 `128 KiB` `UNROM-128`** alternative via [`?rom=unrom`](https://mars-llm.github.io/super-giovanni-llm/nes/launcher/?rom=unrom) — it unrolls all conv layers across 8 banks to forge in `0.681 s`)*.
+*(Verification disclosure: the compiled iNES 1.0 ROM is verified from cold randomized power-on reset inside my instruction/cycle-timed 6502/2A03 + frame-snapshot 2C02 emulator — `100.000%` raw and repaired bit parity, `12/12` cold boots, `6/6` live soft resets, `START`-timing entropy check, `50/50` unique endless stages, `0` uninitialized RAM reads, `0` mid-frame PPU writes, `0` decayed 2C02G OAM enables. Full dot-level PPU verification belongs in Mesen or on real silicon; physical NES-001 + EverDrive filming is still open.)*
+
+You can boot the exact `40 KiB` 1985 cartridge right above or full-screen in my `27.9 KiB` WASM emulator at the [1985 NES 6502 Launcher](https://mars-llm.github.io/super-giovanni-llm/nes/launcher/) *(for comparison, you can also switch to the optional faster **1986 `128 KiB` `UNROM-128`** alternative via [`?rom=unrom`](https://mars-llm.github.io/super-giovanni-llm/nes/launcher/?rom=unrom) — it unrolls `FC1` and `D0` too across 8 banks to forge in `0.680 s`)*.
 
 ---
 
-## 5. Reproduce Everything From Zero in ~30 Seconds
+## 5. Verify Bit-Exact ROM Rebuilds & Smoke Training in ~30 Seconds
 
-Every synthetic dataset, neural checkpoint, WASM binary, and `.nes` cartridge in the repository is reproducible from empty folders via one 7-stage verification script ([`scripts/verify_from_scratch.sh`](https://github.com/mars-llm/super-giovanni-llm/blob/main/scripts/verify_from_scratch.sh), documented in the GitHub README):
+Full from-zero training scripts for every model are included in the repository (`~2 h` for the 150-epoch diagnostic Pixel-GAN, `~50 s` for the 60-epoch Tile-VAE, and `~2.5 min` to retrain the 6502 QAT checkpoints from scratch). For fast independent verification, one 7-stage script ([`scripts/verify_from_scratch.sh`](https://github.com/mars-llm/super-giovanni-llm/blob/main/scripts/verify_from_scratch.sh), documented in the GitHub README) completes in ~30 seconds:
 
 1. Runs Python smoke, validator, QAT BatchNorm-fold, and Python↔TypeScript tile-vocabulary contract tests.
-2. Generates fresh synthetic levels from zero and runs smoke training across Pixel-DCGAN, Tile-VAE, and Conditioned Tile-VAE with live PyTorch↔ONNX parity checks (`max_abs_err < 1e-4`).
-3. Builds the `382.3 KiB` browser prototype, stages the unified GitHub Pages Hub, and runs a 200-chunk marathon on the shipped `98.4 KiB` Micro-WASM kernel.
-4. Compiles both C99 kernels under `-Wall -Wextra -Werror`, deterministically rebuilds and bit-compares the shipped 1985 `.nes` cartridge (`100.000%` match), and runs the strict 6502 hardware compliance suite.
+2. Generates fresh synthetic levels from zero and runs fast throwaway smoke training across Pixel-DCGAN, Tile-VAE, and Conditioned Tile-VAE with live PyTorch↔ONNX parity checks (`max_abs_err < 1e-4`).
+3. Builds the `382 KiB` browser prototype, stages the unified GitHub Pages site, and runs a 200-chunk marathon on the shipped `98.4 KiB` Micro-WASM kernel.
+4. Compiles both C99 kernels under `-Wall -Wextra -Werror`, deterministically rebuilds and bit-compares both shipped `.nes` cartridges from the tracked QAT weight files (`100.000%` match), and runs the strict 6502 hardware compliance suite (including `START`-timing LFSR entropy).
 
 ### Three Lessons Worth Keeping
 
-1. **Fix the representation before scaling the model.** Moving from `49,152` RGB floats to discrete NES tile IDs delivered a `~145×` training speedup, pixel-exact art, and collision geometry for free.
-2. **Treat weights as code when silicon is tight.** Bottleneck funnels, BatchNorm folding, low-bit QAT, and compiling sparse ternary weights straight into 3-cycle Zero-Page `ADC` opcodes shrank a 9.32M-parameter experiment into a `40 KiB` 1985 cartridge with zero multiplications.
-3. **Pair tiny neural nets with deterministic physics guardrails.** Let the neural network invent variety, and let fast jump-arc math guarantee every single screen is solvable — whether running in WebAssembly (`0.068 ms`) or on a `1.79 MHz` 6502 (`0.961 s`).
+1. **Fix the representation before scaling the model.** Moving from `49,152` RGB floats to discrete NES tile IDs turned hours of blurry image training into sub-minute tile-space training with exact collision geometry for free.
+2. **Treat hot weights as code when silicon is tight.** Replacing a `6.52M`-parameter RGB generator with a purpose-built `34,126`-parameter (`12,844` active weights) tile decoder — compiling its two hot outer layers (`81.8%` of runtime ops) into 3-cycle Zero-Page `ADC` opcodes and keeping inner layers as compact zero-multiply tables — fit live neural generation inside a `40 KiB` 1985 cartridge.
+3. **Measure raw neural output against a noise baseline before trusting repair metrics.** A strong guardrail can make even row-wise noise look `99.6%` playable after repair. Reporting raw playability, raw paired-pipe precision (`45.8%–72.4%` vs. `0.0%` noise), and exact tile-edit rates (`1.09%–1.74%`) proves the neural network builds the level while the lightweight guardrail closes the remaining edge cases.
 
 ---
 

@@ -288,7 +288,7 @@ def build_pages_article(out_dir: Path) -> None:
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{html.escape(title_text)} — Endless Super Giovanni</title>
-<meta name="description" content="Play an unmodified 1985 40 KiB NES 6502 cartridge that invents endless stages in 0.96 seconds with zero multiplies, then read the full engineering build log.">
+<meta name="description" content="Play a 1985 40 KiB NROM-256 NES cartridge with a 34k-parameter zero-multiply neural level decoder (0.96 s background forge), then read the full engineering build log.">
 <link rel="icon" type="image/svg+xml" href="./logo.svg?v={logo_ver}">
 <style>
   :root {{

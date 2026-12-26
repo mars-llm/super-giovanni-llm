@@ -297,7 +297,7 @@ def export_decoder_to_onnx(decoder: ConditionedTileDecoder, onnx_path: Path) -> 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Train Difficulty- & Seam-Conditioned Tile-VAE.")
     parser.add_argument("--tilemap_dir", type=Path, default=REPO_ROOT / "data" / "giovanni_pro" / "tilemaps")
-    parser.add_argument("--output_dir", type=Path, default=REPO_ROOT / "checkpoints" / "conditioned_vae_c48")
+    parser.add_argument("--output_dir", type=Path, default=None, help="Checkpoint output directory (defaults to checkpoints/cartridge_c{base_ch}_b{fc_bottleneck} when bottleneck > 0, else checkpoints/conditioned_vae_c{base_ch})")
     parser.add_argument("--epochs", type=int, default=100)
     parser.add_argument("--batch_size", type=int, default=64)
     parser.add_argument("--nz", type=int, default=32)
@@ -313,6 +313,11 @@ def main() -> None:
 
     if args.epochs < 1:
         raise ValueError(f"--epochs must be >= 1 (got {args.epochs})")
+    if args.output_dir is None:
+        if args.fc_bottleneck > 0:
+            args.output_dir = REPO_ROOT / "checkpoints" / f"cartridge_c{args.base_ch}_b{args.fc_bottleneck}"
+        else:
+            args.output_dir = REPO_ROOT / "checkpoints" / f"conditioned_vae_c{args.base_ch}"
     set_seed(args.seed)
     device = get_device(args.device)
     args.output_dir.mkdir(parents=True, exist_ok=True)

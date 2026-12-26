@@ -21,10 +21,10 @@
 
 ### Purpose
 
-Endless Super Giovanni runs one compact 10-class tile generator across three subsystems:
+Endless Super Giovanni runs compact 10-class convolutional tile decoders (not an LLM, despite the repository name) across three subsystems:
 
-1. **Primary Target — Stock 1985 NES Cartridge (`nes/`):** Playable `40 KiB` 1985 `NROM-256` ROM running on unmodified `1.789773 MHz` MOS 6502 hardware with zero co-processors, zero multiplications, `1,963 / 2,048 B` stock RAM, and `0.961 s` background stage forging (plus a faster `128 KiB` 1986 `UNROM-128` alternative at `0.681 s`). A `27.9 KiB` WASM launcher plays both ROMs in the browser at 60 FPS with 4-channel 2A03 audio.
-2. **Intermediate Milestone — Browser Prototype (`web/`):** A C99 WebAssembly SIMD128 kernel (`6.87 KiB`) and QAT-INT4 weights (`91.53 KiB`, `98.40 KiB` total) run inside a Web Worker. The decoder produces jump-verified 32-tile chunks in `0.068 ms` (`99.8%` first-try playable, `0` broken pipes across 1,000 chunks, `0` runtime npm dependencies, `382.3 KiB` total production bundle).
+1. **Primary Target — Stock 1985 NES Cartridge (`nes/`):** Playable `40 KiB` 1985 `NROM-256` ROM targeting unmodified `1.789773 MHz` MOS 6502 hardware (`34,126` decoder params / `12,844` active ternary & 5-level weights; `D1`+`D2` compiled into unrolled 3-cycle `ADC`/`SBC` opcodes covering `81.8%` of runtime ops, `FC0`/`FC1`/`D0` as compact zero-multiply tables; `32,757 / 32,762 B` PRG, `1,963 / 2,048 B` stock RAM, `0.961 s` raw compute / `~1.0 s` live background forging, `START`-timing-seeded LFSR; `98.26%` of tiles untouched straight from the 6502 network, `99.5%` raw → `100.0%` repaired playability, `45.8%` raw paired pipes vs. `0.0%` for row-wise noise; verified in instruction/cycle-timed 2A03 + frame-snapshot 2C02 emulation, physical NES-001 PCB test open; plus a faster `128 KiB` 1986 `UNROM-128` alternative at `0.680 s`). A `27.9 KiB` WASM launcher plays both ROMs in the browser at 60 FPS with 4-channel 2A03 audio.
+2. **Intermediate Milestone — Browser Prototype (`web/`):** A C99 WebAssembly SIMD128 kernel (`6.87 KiB`) and QAT-INT4 weights (`91.53 KiB`, `98.40 KiB` total, `169,794` decoder params) run inside a Web Worker. The decoder produces 32-tile chunks in `0.068 ms` (`98.91%` untouched neural tiles, `90.8%` raw → `99.6%` repaired playability under the same validator where row-wise noise scores `4.1%` raw and `0.0%` raw paired pipes vs. `72.4%` for the decoder; `0` runtime npm dependencies, `382 KiB` total production bundle).
 3. **Python ML Pipelines (`src/`):** Scripts generate original synthetic levels (`data/giovanni_public/`, `data/giovanni_pro/`), train Tile-VAE and QAT-INT4 decoders, and export ONNX and Micro-WASM binaries.
 
 ### Live Demos & Engineering Article (GitHub Pages Default Deployment)
@@ -98,18 +98,21 @@ python src/train_tile_vae.py --tilemap_dir data/giovanni_public/tilemaps --epoch
 python src/generate_tile_levels.py --checkpoint checkpoints/tile_vae/tile_vae_epoch_060.pt --count 24 --theme all --playable_only --save_grid
 
 # Train the conditioned Tile-VAE and export the 98.4 KiB Micro-WASM decoder
-python src/conditioned_tile_vae.py --base_ch 24 --fc_bottleneck 64 --epochs 120 --seam_weight 3.0 --pipe_loss_weight 0.2
+python src/conditioned_tile_vae.py --base_ch 24 --fc_bottleneck 64 --epochs 120 --seam_weight 3.0 --pipe_loss_weight 0.2 --output_dir checkpoints/cartridge_c24_b64
 python src/qat_int4_decoder.py --epochs 45
 python src/export_micro_wasm.py
 
-# Deterministically rebuild and verify both 6502 NES ROMs
+# Run controlled same-validator baseline comparison (Row-Wise Noise vs ONNX vs Micro-WASM vs 1985 NES)
+python src/benchmark_baselines.py
+
+# Retrain 6502 QAT weights from scratch (~2.5 min) or deterministically rebuild & verify both ROMs
 python nes/build_nes6502_rom.py --verify --screens 8
 ```
 
 ### Article and Benchmarks
 
-- **X Article (Live Demo + Illustrated Web Edition on GitHub Pages):** https://mars-llm.github.io/super-giovanni-llm/
-- **X Article (Markdown Source):** [docs/article/endless_super_giovanni_x_article.md](docs/article/endless_super_giovanni_x_article.md) *(X.com permalink will be linked here once published)*
+- **Engineering Article + Live 1985 NES Demo (GitHub Pages):** https://mars-llm.github.io/super-giovanni-llm/
+- **Article Markdown Source:** [docs/article/endless_super_giovanni_x_article.md](docs/article/endless_super_giovanni_x_article.md)
 - **Compression frontier and 1,000/2,000-chunk marathons:** [docs/M4_BENCHMARKS.md](docs/M4_BENCHMARKS.md)
 - **Pixel-DCGAN vs. Tile-VAE metrics:** [docs/ARTICLE_METRICS.md](docs/ARTICLE_METRICS.md)
 - **Stock 1985/1986 NES hardware dossier:** [nes/README.md](nes/README.md)
@@ -138,7 +141,7 @@ This repository generates synthetic tile datasets, trains compact tile-space neu
 | `tests/` | Automated smoke, validator, and Python-to-TypeScript contract tests (`tests/test_smoke.py`). |
 | `docs/` | Engineering article (`docs/article/`), benchmark dossiers (`docs/M4_BENCHMARKS.md`, `docs/ARTICLE_METRICS.md`), and figures (`docs/assets/`). |
 | `web/` | Vite TypeScript browser game (`web/src/`), static props, and shipped Micro-WASM binaries (`web/public/models/`). |
-| `nes/` | 6502 ROM compiler, tracked QAT weights (`nes/weights/`), cycle-accurate C emulator, hardware compliance tests, and WASM launcher (`nes/launcher/`). |
+| `nes/` | 6502 ROM compiler, tracked QAT weights (`nes/weights/`), cycle-timed 6502/2A03 + frame-snapshot 2C02 C emulator, hardware compliance tests, and WASM launcher (`nes/launcher/`). |
 | `scripts/` | 7-stage verification runner (`scripts/verify_from_scratch.sh`) and unified GitHub Pages packager (`scripts/stage_pages.sh`, `scripts/build_pages_article.py`). |
 | `data/` | Tracked original synthetic datasets (`data/giovanni_public/`, `data/giovanni_pro/`). |
 | `models/` | Portable 456 KiB BN-folded INT8 ONNX reference decoder (`models/giovanni_chunk_decoder.onnx`). |
