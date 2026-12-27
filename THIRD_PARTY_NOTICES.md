@@ -39,6 +39,7 @@ All 65 locked packages in `web/package-lock.json` use permissive licenses (62 MI
 
 ## Editorial Artwork and Trademarks
 
-- Editorial diagrams in `docs/assets/` (`fig00` through `fig04` and `fig06`) were generated for this project with Google Gemini image generation and are distributed under the root [LICENSE](LICENSE).
+- Editorial diagrams in `docs/assets/` (`fig00_live_horizon_concept.png` through `fig04_jump_arc_kinematics.png`, and the framed showcase composite `endless_super_giovanni_live.png`) were created for this project with Google Gemini image generation and are distributed under the root [LICENSE](LICENSE).
+- Programmatic charts and emulator captures in `docs/assets/` (`fig05_pareto_frontier.png`, `fig11_nes6502_ppu_proof.png`, `public_dataset_preview.png`, `tile_vae_multibiome.png`, and `super_giovanni_1985_6502_live.gif`) are generated directly by the project's own Python scripts and 2A03/2C02 emulator under the root [LICENSE](LICENSE).
 - All sprites, tile renderers, synthetic datasets (`data/giovanni_public/`, `data/giovanni_pro/`), chiptune tracks, WebAssembly kernels, and NES 6502 ROMs are original works.
 - *Super Mario Bros.* and *Nintendo Entertainment System (NES)* are trademarks of Nintendo Co., Ltd. This project is an independent educational work with no affiliation to Nintendo.

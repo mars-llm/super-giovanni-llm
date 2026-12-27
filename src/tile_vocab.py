@@ -438,25 +438,26 @@ def _kinematic_bfs(
 
 def is_stitched_playable(prev_chunk: np.ndarray, next_chunk: np.ndarray, tail_w: int = 8) -> bool:
     """
-    Mirrors web/src/ai/validator.ts:isStitchedPlayable 1:1 (including 2-column virtual flat exit pad
-    so impassable walls or roofs at col 30/31 are rejected before entering prev_chunk).
+    Mirrors web/src/ai/validator.ts:isStitchedPlayable 1:1 across the full stitched
+    (prev_chunk + next_chunk + 2-column virtual flat exit pad) strip, seeding from
+    prev_chunk's left entry so unreachable cavities under elevated slabs cannot pass.
     """
     h = next_chunk.shape[0]
-    tw = min(tail_w, prev_chunk.shape[1])
+    pw = prev_chunk.shape[1]
     w = next_chunk.shape[1]
     exit_w = 2
-    chunk_end = tw + w
+    chunk_end = pw + w
     total_w = chunk_end + exit_w
 
     stitched = np.zeros((h, total_w), dtype=np.int64)
-    stitched[:, :tw] = prev_chunk[:, -tw:]
-    stitched[:, tw:chunk_end] = next_chunk
+    stitched[:, :pw] = prev_chunk
+    stitched[:, pw:chunk_end] = next_chunk
     stitched[h - 2 :, chunk_end:] = CHAR_TO_IDX["X"]
 
     tl, tr = CHAR_TO_IDX["<"], CHAR_TO_IDX[">"]
     solid = np.isin(stitched, list(SOLID_IDS))
     pipe_top = (stitched == tl) | (stitched == tr)
-    return _kinematic_bfs(solid, pipe_top, seed_col_limit=tw, goal_col=chunk_end, max_seeded_cols=3)
+    return _kinematic_bfs(solid, pipe_top, seed_col_limit=min(tail_w, pw), goal_col=chunk_end, max_seeded_cols=3)
 
 
 @dataclass

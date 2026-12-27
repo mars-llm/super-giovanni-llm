@@ -13,9 +13,16 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OUT_DIR="${1:-$REPO_ROOT/_site}"
 
+case "$OUT_DIR" in
+  ""|"/"|"$HOME"|"$REPO_ROOT")
+    echo "Refusing unsafe OUT_DIR: $OUT_DIR" >&2
+    exit 1
+    ;;
+esac
+
 cd "$REPO_ROOT"
 
-if [[ ! -d web/dist ]]; then
+if [[ ! -d web/dist || "${STAGE_REBUILD_WEB:-0}" == "1" ]]; then
   (cd web && npm run build)
 fi
 
@@ -73,7 +80,11 @@ cmp -s web/public/models/giovanni_weights_q4.bin "$OUT_DIR/play/models/giovanni_
 cmp -s nes/super_giovanni_1985_nrom40k.nes "$OUT_DIR/nes/super_giovanni_1985_nrom40k.nes"
 cmp -s nes/super_giovanni_1986_unrom128k.nes "$OUT_DIR/nes/super_giovanni_1986_unrom128k.nes"
 cmp -s nes/launcher/nes6502_web.wasm "$OUT_DIR/nes/launcher/nes6502_web.wasm"
+cmp -s nes/launcher/apu_worklet.js "$OUT_DIR/nes/launcher/apu_worklet.js"
+cmp -s nes/launcher/retroarch_giovanni.cfg "$OUT_DIR/nes/launcher/retroarch_giovanni.cfg"
 test -f "$OUT_DIR/index.html"
+! grep -aq $'\x00' "$OUT_DIR/index.html"
+! grep -qE 'TOK[0-9]+' "$OUT_DIR/index.html"
 test -f "$OUT_DIR/play/index.html"
 test -f "$OUT_DIR/nes/launcher/index.html"
 test -f "$OUT_DIR/assets/fig11_nes6502_ppu_proof.png"

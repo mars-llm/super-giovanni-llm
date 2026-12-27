@@ -48,7 +48,11 @@ def _inline_md(text: str) -> str:
         return _stash(f"<code>{html.escape(m.group(1))}</code>")
 
     def _repl_link(m: re.Match) -> str:
-        label = _inline_md(m.group(1))
+        raw_label = m.group(1)
+        label = html.escape(raw_label)
+        label = label.replace(r"\$", "$")
+        label = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", label)
+        label = re.sub(r"(?<!\*)\*([^*\n]+?)\*(?!\*)", r"<em>\1</em>", label)
         href, is_ext = _rewrite_site_url(m.group(2))
         url = html.escape(href, quote=True)
         attrs = ' target="_blank" rel="noopener noreferrer"' if is_ext else ""
@@ -60,24 +64,32 @@ def _inline_md(text: str) -> str:
     s = s.replace(r"\$", "$")
     s = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", s)
     s = re.sub(r"(?<!\*)\*([^*\n]+?)\*(?!\*)", r"<em>\1</em>", s)
-    for idx, tok in enumerate(tokens):
-        s = s.replace(f"\x00TOK{idx}\x00", tok)
+    for _ in range(4):
+        if "\x00TOK" not in s:
+            break
+        for idx in range(len(tokens) - 1, -1, -1):
+            s = s.replace(f"\x00TOK{idx}\x00", tokens[idx])
+    assert "\x00TOK" not in s, f"Unexpanded markdown token placeholder in: {s[:160]}"
     return s
 
 
 def _render_media_static(rel_path: str, caption: str, assets_out: Path) -> str:
-    src = REPO_ROOT / rel_path
+    src = (REPO_ROOT / rel_path).resolve()
+    src.relative_to(REPO_ROOT.resolve())
     if not src.exists():
         raise FileNotFoundError(f"Missing article media asset: {src}")
     dst = assets_out / src.name
     shutil.copy2(src, dst)
     ver = _file_ver(src)
-    plain_alt = html.escape(re.sub(r"[`*]", "", caption.replace(r"\$", "$")))
+    short_alt = re.sub(r"[`*]", "", caption.replace(r"\$", "$")).split("—")[0].strip()[:120]
+    plain_alt = html.escape(short_alt or src.stem, quote=True)
     is_gif = src.suffix.lower() == ".gif"
     extra_cls = " ges-figure-gif" if is_gif else ""
     return (
         f'<figure class="ges-figure{extra_cls}">'
+        f'<button type="button" class="ges-img-btn" aria-label="Zoom {plain_alt}">'
         f'<img src="./assets/{html.escape(src.name)}?v={ver}" alt="{plain_alt}" loading="lazy">'
+        f"</button>"
         f"<figcaption>{_inline_md(caption)}</figcaption>"
         "</figure>"
     )
@@ -238,7 +250,6 @@ def build_pages_article(out_dir: Path) -> None:
 
     logo_src = REPO_ROOT / "assets" / "logo.svg"
     shutil.copy2(logo_src, out_dir / "logo.svg")
-    shutil.copy2(logo_src, assets_out / "logo.svg")
     logo_ver = _file_ver(logo_src)
 
     raw_md = article_md.read_text(encoding="utf-8")
@@ -426,11 +437,22 @@ def build_pages_article(out_dir: Path) -> None:
     background: var(--card);
     box-shadow: var(--shadow);
   }}
+  .ges-img-btn {{
+    display: block;
+    width: 100%;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: zoom-in;
+  }}
+  .ges-img-btn:focus-visible {{
+    outline: 3px solid var(--orange);
+    outline-offset: -3px;
+  }}
   .ges-figure img {{
     display: block;
     width: 100%;
     height: auto;
-    cursor: zoom-in;
   }}
   .ges-figure.ges-nes-exhibit {{
     margin-top: 0;
@@ -535,6 +557,27 @@ def build_pages_article(out_dir: Path) -> None:
     max-height: 92vh;
     border-radius: 10px;
   }}
+  .x-lightbox-close {{
+    position: fixed;
+    top: 16px;
+    right: 18px;
+    width: 40px;
+    height: 40px;
+    border-radius: 999px;
+    border: 1.5px solid rgba(255, 255, 255, 0.45);
+    background: rgba(16, 16, 24, 0.85);
+    color: #fff;
+    font-size: 20px;
+    line-height: 1;
+    cursor: pointer;
+  }}
+  .x-lightbox-close:focus-visible {{
+    outline: 3px solid var(--orange);
+    outline-offset: 2px;
+  }}
+  @media (prefers-reduced-motion: reduce) {{
+    html {{ scroll-behavior: auto; }}
+  }}
   @media (max-width: 780px) {{
     .ges-figure, .ges-table-wrap {{ margin-left: 0; margin-right: 0; }}
     .x-article {{ font-size: 17px; padding: 16px 16px 64px; }}
@@ -543,6 +586,7 @@ def build_pages_article(out_dir: Path) -> None:
 </head>
 <body>
 
+<main>
 <article id="article" class="x-article">
   <div class="article-top">
     <span class="article-brand">
@@ -575,37 +619,67 @@ def build_pages_article(out_dir: Path) -> None:
     <span>Super Mario Bros. &amp; NES &copy; Nintendo &middot; All shipped code, ROMs, weights, and sprites are original</span>
   </footer>
 </article>
+</main>
 
 <div id="lightbox" class="x-lightbox" role="dialog" aria-modal="true" aria-label="Zoomed figure">
+  <button type="button" id="lightbox-close" class="x-lightbox-close" aria-label="Close zoomed figure">&times;</button>
   <img id="lightbox-img" src="" alt="">
 </div>
 
 <script>
+  const articleEl = document.getElementById("article");
   const nesFrame = document.getElementById("inline-nes-frame");
+  const targetOrigin = location.origin && location.origin !== "null" ? location.origin : "*";
+  let lastNesVisible = true;
+  function postNesVis(vis) {{
+    lastNesVisible = vis;
+    try {{ nesFrame?.contentWindow?.postMessage({{ type: "ges-vis", visible: vis }}, targetOrigin); }} catch {{}}
+  }}
   window.addEventListener("message", (e) => {{
-    if (nesFrame && e.data && e.data.type === "ges-height" && Number(e.data.height) > 200) {{
+    if (!nesFrame || e.source !== nesFrame.contentWindow) return;
+    if (targetOrigin !== "*" && e.origin !== targetOrigin) return;
+    if (e.data && e.data.type === "ges-height" && Number(e.data.height) > 200) {{
       nesFrame.style.height = `${{Math.ceil(Number(e.data.height))}}px`;
     }}
   }});
-  if (nesFrame && "IntersectionObserver" in window) {{
-    const io = new IntersectionObserver((entries) => {{
-      const vis = entries[0]?.isIntersecting ?? true;
-      try {{ nesFrame.contentWindow?.postMessage({{ type: "ges-vis", visible: vis }}, "*"); }} catch {{}}
-    }}, {{ threshold: 0.05 }});
-    io.observe(nesFrame);
+  if (nesFrame) {{
+    nesFrame.addEventListener("load", () => postNesVis(lastNesVisible));
+    if ("IntersectionObserver" in window) {{
+      const io = new IntersectionObserver((entries) => {{
+        postNesVis(entries[0]?.isIntersecting ?? true);
+      }}, {{ threshold: 0.05 }});
+      io.observe(nesFrame);
+    }}
   }}
 
   const lb = document.getElementById("lightbox");
   const lbImg = document.getElementById("lightbox-img");
-  document.querySelectorAll(".ges-figure img").forEach((img) => {{
-    img.addEventListener("click", () => {{
-      lbImg.src = img.src;
-      lbImg.alt = img.alt;
-      lb.classList.add("open");
-    }});
+  const lbClose = document.getElementById("lightbox-close");
+  let lbTrigger = null;
+  function openLightbox(btn, img) {{
+    lbTrigger = btn;
+    lbImg.src = img.src;
+    lbImg.alt = img.alt;
+    lb.classList.add("open");
+    if (articleEl) articleEl.inert = true;
+    lbClose.focus();
+  }}
+  function closeLightbox() {{
+    if (!lb.classList.contains("open")) return;
+    lb.classList.remove("open");
+    if (articleEl) articleEl.inert = false;
+    if (lbTrigger) {{
+      lbTrigger.focus();
+      lbTrigger = null;
+    }}
+  }}
+  document.querySelectorAll(".ges-img-btn").forEach((btn) => {{
+    const img = btn.querySelector("img");
+    if (img) btn.addEventListener("click", () => openLightbox(btn, img));
   }});
-  lb.addEventListener("click", () => lb.classList.remove("open"));
-  window.addEventListener("keydown", (e) => {{ if (e.key === "Escape") lb.classList.remove("open"); }});
+  lbClose.addEventListener("click", (e) => {{ e.stopPropagation(); closeLightbox(); }});
+  lb.addEventListener("click", (e) => {{ if (e.target === lb || e.target === lbImg) closeLightbox(); }});
+  window.addEventListener("keydown", (e) => {{ if (e.key === "Escape") closeLightbox(); }});
 </script>
 </body>
 </html>

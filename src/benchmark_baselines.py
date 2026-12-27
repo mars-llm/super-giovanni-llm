@@ -22,11 +22,14 @@ from pathlib import Path
 import numpy as np
 import onnxruntime as ort
 
+ort.disable_telemetry_events()
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT / "src"))
 sys.path.insert(0, str(REPO_ROOT / "nes"))
 
 from tile_vocab import (  # noqa: E402
+    GAMEPLAY_H,
     enforce_seam_safety,
     evaluate_tile_grid,
     is_stitched_playable,
@@ -72,32 +75,97 @@ def _valid_2x2_rate(grid: np.ndarray, train_2x2: set[tuple[int, int, int, int]])
     return hit, tot
 
 
-def _load_corpus_stats(tilemap_dir: Path) -> tuple[np.ndarray, set[tuple[int, int, int, int]], list[np.ndarray]]:
-    levels = [load_tilemap_level(p) for p in sorted(tilemap_dir.glob("*.txt"))]
-    row_counts = np.zeros((14, 10), dtype=np.float64)
+def _nes_6502_playable(grid: np.ndarray) -> bool:
+    """BFS reachability matching actual 1985 6502 NES physics (1-tile-tall 16x16 hero, 84 px / 5-tile jump peak)."""
+    h, w = grid.shape
+    solid = {1, 2, 3, 4, 5, 6, 7, 8}
+
+    def _standable(r: int, c: int) -> bool:
+        return 0 <= r < h - 1 and 0 <= c < w and int(grid[r, c]) not in solid and int(grid[r + 1, c]) in solid
+
+    def _clear_path(r0: int, c0: int, r1: int, c1: int) -> bool:
+        peak = max(0, min(r0, r1) - (1 if c1 != c0 else 0))
+        for rr in range(peak, r0 + 1):
+            if int(grid[rr, c0]) in solid:
+                return False
+        step = 1 if c1 >= c0 else -1
+        for cc in range(c0, c1 + step, step):
+            if int(grid[peak, cc]) in solid:
+                return False
+        for rr in range(peak, r1 + 1):
+            if int(grid[rr, c1]) in solid:
+                return False
+        return True
+
+    q: list[tuple[int, int]] = []
+    seen: set[tuple[int, int]] = set()
+    for c in range(min(3, w)):
+        for r in range(h - 1):
+            if _standable(r, c):
+                q.append((r, c))
+                seen.add((r, c))
+    head = 0
+    while head < len(q):
+        r, c = q[head]
+        head += 1
+        if c >= w - 2:
+            return True
+        for dc in (-2, -1, 1, 2, 3, 4):
+            nc = c + dc
+            if nc < 0 or nc >= w:
+                continue
+            max_up = 5 if abs(dc) <= 2 else (4 if abs(dc) == 3 else 2)
+            for nr in range(max(0, r - max_up), h - 1):
+                if (nr, nc) in seen or not _standable(nr, nc):
+                    continue
+                if _clear_path(r, c, nr, nc):
+                    seen.add((nr, nc))
+                    q.append((nr, nc))
+    return False
+
+
+def _load_corpus_stats(
+    tilemap_dir: Path,
+) -> tuple[np.ndarray, set[tuple[int, int, int, int]], list[np.ndarray], set[bytes], set[bytes]]:
+    levels = [load_tilemap_level(p, target_h=GAMEPLAY_H) for p in sorted(tilemap_dir.glob("*.txt"))]
+    row_counts = np.zeros((GAMEPLAY_H, 10), dtype=np.float64)
     train_2x2: set[tuple[int, int, int, int]] = set()
     windows_16: list[np.ndarray] = []
+    train_win_set: set[bytes] = set()
+    train_rep_win_set: set[bytes] = set()
     for lv in levels:
-        for r in range(14):
+        assert lv.shape[0] == GAMEPLAY_H, f"Expected {GAMEPLAY_H} gameplay rows, got {lv.shape}"
+        lv_u8 = lv.astype(np.uint8)
+        for r in range(GAMEPLAY_H):
             for t in range(10):
-                row_counts[r, t] += np.sum(lv[r] == t)
-        for r in range(13):
-            for c in range(lv.shape[1] - 1):
-                train_2x2.add((int(lv[r, c]), int(lv[r, c + 1]), int(lv[r + 1, c]), int(lv[r + 1, c + 1])))
-        for c in range(0, lv.shape[1] - 15, 8):
-            windows_16.append(lv[:, c : c + 16])
+                row_counts[r, t] += np.sum(lv_u8[r] == t)
+        for r in range(GAMEPLAY_H - 1):
+            for c in range(lv_u8.shape[1] - 1):
+                train_2x2.add(
+                    (int(lv_u8[r, c]), int(lv_u8[r, c + 1]), int(lv_u8[r + 1, c]), int(lv_u8[r + 1, c + 1]))
+                )
+        for c in range(lv_u8.shape[1] - 15):
+            win = np.ascontiguousarray(lv_u8[:, c : c + 16])
+            b = win.tobytes()
+            assert len(b) == GAMEPLAY_H * 16
+            train_win_set.add(b)
+            if c % 8 == 0:
+                windows_16.append(win)
+                train_rep_win_set.add(np.ascontiguousarray(repair_6502_complete(win)).tobytes())
     row_probs = row_counts / row_counts.sum(axis=1, keepdims=True)
-    return row_probs, train_2x2, windows_16
+    return row_probs, train_2x2, windows_16, train_win_set, train_rep_win_set
 
 
 def _run_wasm_chunks(num_chunks: int = 1000) -> tuple[np.ndarray, dict]:
     """Run shipped 98.4 KiB Micro-WASM + exact TS validator inside web/ and return raw grids + stats."""
-    with tempfile.TemporaryDirectory(prefix="giovanni_bench_", dir=REPO_ROOT / "web") as td:
+    esbuild_bin = REPO_ROOT / "web" / "node_modules" / ".bin" / "esbuild"
+    esbuild_cmd = [str(esbuild_bin)] if esbuild_bin.exists() else ["npx", "esbuild"]
+    with tempfile.TemporaryDirectory(prefix="giovanni_bench_") as td:
         td_p = Path(td)
         val_cjs = td_p / "val.cjs"
         raw_bin = td_p / "wasm_raw.bin"
         subprocess.run(
-            ["npx", "esbuild", "src/ai/validator.ts", "--bundle", "--platform=node", "--format=cjs", f"--outfile={val_cjs}"],
+            [*esbuild_cmd, "src/ai/validator.ts", "--bundle", "--platform=node", "--format=cjs", f"--outfile={val_cjs}"],
             cwd=REPO_ROOT / "web",
             check=True,
             capture_output=True,
@@ -151,7 +219,9 @@ console.log(JSON.stringify({{ rawOk, repOk, scrChg, chgT, totT }}));
 
 
 def main() -> None:
-    row_probs, train_2x2, windows_16 = _load_corpus_stats(REPO_ROOT / "data" / "giovanni_pro" / "tilemaps")
+    row_probs, train_2x2, windows_16, train_win_set, train_rep_win_set = _load_corpus_stats(
+        REPO_ROOT / "data" / "giovanni_pro" / "tilemaps"
+    )
     rng = np.random.default_rng(1337)
     rows: list[dict] = []
 
@@ -232,8 +302,10 @@ def main() -> None:
         }
     )
 
-    # 2) NES 14x16: Row-Wise Noise vs 1985 NROM-256 vs 1986 UNROM-128 vs Procedural vs Training Corpus
-    train_win_set = {w.tobytes() for lv in [load_tilemap_level(p) for p in sorted((REPO_ROOT / "data" / "giovanni_pro" / "tilemaps").glob("*.txt"))] for c in range(lv.shape[1] - 15) for w in (lv[:, c : c + 16],)}
+    # 2) NES 14x16: Row-Wise Noise vs 1985 NROM-256 vs 1986 UNROM-128 vs Procedural Corpus
+    flat_empty = np.zeros((GAMEPLAY_H, 16), dtype=np.uint8)
+    flat_empty[12:, :] = 1
+    flat_empty_bytes = flat_empty.tobytes()
 
     def _load_nes_npz(npz_path: Path) -> dict:
         d = np.load(npz_path)
@@ -263,9 +335,11 @@ def main() -> None:
         pe = np.zeros((16, 2), dtype=np.uint8)
         pe[14:, :] = 1
         edge_flat = pe.reshape(-1)
+        prev_nes = flat_empty.copy()
         lfsr = 0x1985
         diff_lvl = 3
-        raw_p = rep_p = tot_t = chg_t = scr_chg = raw_0bp = mem_cnt = vp = tp = v2 = t2 = 0
+        raw_p = rep_p = stitched_p = nes_phys_p = tot_t = chg_t = scr_chg = raw_0bp = 0
+        mem_cnt = mem_flat_cnt = mem_rep_cnt = vp = tp = v2 = t2 = 0
         uniq = set()
         for _i in range(400):
             if mode == "noise":
@@ -279,7 +353,7 @@ def main() -> None:
                     z[zi] = z_lut[bv & 7]
                 raw = run_exact_6502_forward_u5(int_m, z, edge_flat, diff_lvl)
                 diff_lvl = 2 if diff_lvl + 1 == 8 else diff_lvl + 1
-            rep = repair_6502_complete(raw)
+            rep = np.ascontiguousarray(repair_6502_complete(raw), dtype=np.uint8)
             ev_raw = evaluate_tile_grid(raw)
             ev_rep = evaluate_tile_grid(rep)
             if ev_raw.playable:
@@ -288,14 +362,24 @@ def main() -> None:
                 raw_0bp += 1
             if ev_rep.playable:
                 rep_p += 1
+            if is_stitched_playable(prev_nes, rep):
+                stitched_p += 1
+            if _nes_6502_playable(rep):
+                nes_phys_p += 1
             dn = int(np.sum(raw != rep))
             if dn > 0:
                 scr_chg += 1
             chg_t += dn
             tot_t += raw.size
-            if rep.tobytes() in train_win_set:
+            rep_b = rep.tobytes()
+            assert len(rep_b) == GAMEPLAY_H * 16
+            if rep_b in train_win_set:
                 mem_cnt += 1
-            uniq.add(rep.tobytes())
+                if rep_b == flat_empty_bytes:
+                    mem_flat_cnt += 1
+            if rep_b in train_rep_win_set:
+                mem_rep_cnt += 1
+            uniq.add(rep_b)
             a, b = _pipe_integrity(raw)
             vp += a
             tp += b
@@ -305,11 +389,14 @@ def main() -> None:
             pe = np.zeros((16, 2), dtype=np.uint8)
             pe[2:, :] = rep[:, 14:16]
             edge_flat = pe.reshape(-1)
+            prev_nes = rep
         rows.append(
             {
                 "name": label,
                 "raw_play_pct": round(100 * raw_p / 400, 1),
                 "rep_play_pct": round(100 * rep_p / 400, 1),
+                "stitched_play_pct": round(100 * stitched_p / 400, 1),
+                "nes_phys_play_pct": round(100 * nes_phys_p / 400, 1),
                 "tiles_untouched_pct": round(100 * (tot_t - chg_t) / tot_t, 2),
                 "screens_touched_pct": round(100 * scr_chg / 400, 1),
                 "raw_pipe_integrity_pct": round(100 * vp / max(1, tp), 1),
@@ -317,25 +404,40 @@ def main() -> None:
                 "raw_0bp_scr_pct": round(100 * raw_0bp / 400, 1),
                 "unique_pct": round(100 * len(uniq) / 400, 1),
                 "train_exact_matches": mem_cnt,
+                "train_flat_matches": mem_flat_cnt,
+                "train_rep_matches": mem_rep_cnt,
             }
         )
 
-    tr_idx = rng.choice(len(windows_16), size=200, replace=False)
-    vp = tp = v2 = t2 = 0
-    for idx in tr_idx:
-        a, b = _pipe_integrity(windows_16[idx])
+    c_raw_p = c_rep_p = c_nes_p = c_tot = c_chg = c_scr_chg = vp = tp = v2 = t2 = 0
+    for win in windows_16:
+        rep_w = repair_6502_complete(win)
+        if evaluate_tile_grid(win).playable:
+            c_raw_p += 1
+        if evaluate_tile_grid(rep_w).playable:
+            c_rep_p += 1
+        if _nes_6502_playable(rep_w):
+            c_nes_p += 1
+        dn = int(np.sum(win != rep_w))
+        if dn > 0:
+            c_scr_chg += 1
+        c_chg += dn
+        c_tot += win.size
+        a, b = _pipe_integrity(win)
         vp += a
         tp += b
-        a, b = _valid_2x2_rate(windows_16[idx], train_2x2)
+        a, b = _valid_2x2_rate(win, train_2x2)
         v2 += a
         t2 += b
+    n_corp = len(windows_16)
     rows.append(
         {
-            "name": "Procedural Corpus (14x16, 200)",
-            "raw_play_pct": 100.0,
-            "rep_play_pct": 100.0,
-            "tiles_untouched_pct": 100.0,
-            "screens_touched_pct": 0.0,
+            "name": f"Procedural Corpus (14x16, {n_corp})",
+            "raw_play_pct": round(100 * c_raw_p / n_corp, 1),
+            "rep_play_pct": round(100 * c_rep_p / n_corp, 1),
+            "nes_phys_play_pct": round(100 * c_nes_p / n_corp, 1),
+            "tiles_untouched_pct": round(100 * (c_tot - c_chg) / c_tot, 2),
+            "screens_touched_pct": round(100 * c_scr_chg / n_corp, 1),
             "raw_pipe_integrity_pct": round(100 * vp / max(1, tp), 1),
             "raw_2x2_corpus_pct": round(100 * v2 / max(1, t2), 1),
         }
@@ -346,7 +448,13 @@ def main() -> None:
     for r in rows:
         extra = ""
         if "raw_0bp_scr_pct" in r:
-            extra = f"  [0-BP={r['raw_0bp_scr_pct']:.1f}% uniq={r['unique_pct']:.1f}% mem={r['train_exact_matches']}/400]"
+            extra = (
+                f"  [stitched={r['stitched_play_pct']:.1f}% nes6502={r['nes_phys_play_pct']:.1f}% "
+                f"0-BP={r['raw_0bp_scr_pct']:.1f}% uniq={r['unique_pct']:.1f}% "
+                f"mem={r['train_exact_matches']}/400(flat={r['train_flat_matches']},rep={r['train_rep_matches']})]"
+            )
+        elif "nes_phys_play_pct" in r:
+            extra = f"  [nes6502={r['nes_phys_play_pct']:.1f}%]"
         print(
             f"{r['name']:<36} | {r['raw_play_pct']:>7.1f}% | {r['rep_play_pct']:>7.1f}% | "
             f"{r['tiles_untouched_pct']:>8.2f}% | {r['screens_touched_pct']:>7.1f}% | "

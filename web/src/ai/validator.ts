@@ -320,28 +320,30 @@ export function enforceSeamSafety(prevChunk: Uint8Array, nextChunk: Uint8Array):
 }
 
 /**
- * Kinematic Reachability BFS validator across a stitched (prevTail + nextChunk) strip.
- * Enforces full 2-tile vertical body clearance (32 px >= Giovanni's 20 px height) for
- * every standing position and jump corridor from left entry to right exit.
+ * Kinematic Reachability BFS validator across the full stitched (prevChunk + nextChunk) strip.
+ * Seeding from prevChunk's left entry (rather than only its last 8 columns) ensures an
+ * unreachable lower cavity under an elevated slab in prevChunk can never mask an upper wall
+ * in nextChunk. Enforces full 2-tile vertical body clearance (32 px >= Giovanni's 20 px height).
  */
 export function isStitchedPlayable(prevChunk: Uint8Array, nextChunk: Uint8Array): boolean {
-  const tailW = 8;
+  const prevW = CHUNK_W;
+  const seedLimit = 8;
   const exitW = 2; // Virtual flat-ground exit pad guarantees col 30/31 walls or roofs can NEVER trap the next chunk!
-  const chunkEnd = tailW + CHUNK_W;
+  const chunkEnd = prevW + CHUNK_W;
   const totalW = chunkEnd + exitW;
   const solid = new Uint8Array(GAMEPLAY_H * totalW);
   const pipeTop = new Uint8Array(GAMEPLAY_H * totalW);
 
   for (let r = 0; r < GAMEPLAY_H; r++) {
-    for (let c = 0; c < tailW; c++) {
-      const t = prevChunk[idx(r, CHUNK_W - tailW + c)];
+    for (let c = 0; c < prevW; c++) {
+      const t = prevChunk[idx(r, c)];
       solid[idx(r, c, totalW)] = isSolidTile(t) ? 1 : 0;
       pipeTop[idx(r, c, totalW)] = t === Tile.PipeTL || t === Tile.PipeTR ? 1 : 0;
     }
     for (let c = 0; c < CHUNK_W; c++) {
       const t = nextChunk[idx(r, c)];
-      solid[idx(r, tailW + c, totalW)] = isSolidTile(t) ? 1 : 0;
-      pipeTop[idx(r, tailW + c, totalW)] = t === Tile.PipeTL || t === Tile.PipeTR ? 1 : 0;
+      solid[idx(r, prevW + c, totalW)] = isSolidTile(t) ? 1 : 0;
+      pipeTop[idx(r, prevW + c, totalW)] = t === Tile.PipeTL || t === Tile.PipeTR ? 1 : 0;
     }
     if (r >= GAMEPLAY_H - 2) {
       for (let c = 0; c < exitW; c++) {
@@ -369,9 +371,9 @@ export function isStitchedPlayable(prevChunk: Uint8Array, nextChunk: Uint8Array)
   const queueR: number[] = [];
   const queueC: number[] = [];
 
-  // Seed BFS from up to 3 lowest standable columns across prevTail (handles 3-tile pits at prevTail cols 0..2!)
+  // Seed BFS from up to 3 lowest standable columns at prevChunk's left entry
   let seededCols = 0;
-  for (let c = 0; c < tailW && seededCols < 3; c++) {
+  for (let c = 0; c < seedLimit && seededCols < 3; c++) {
     for (let r = GAMEPLAY_H - 2; r >= 1; r--) {
       const k = idx(r, c, totalW);
       if (standable[k]) {

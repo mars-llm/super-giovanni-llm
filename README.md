@@ -10,7 +10,8 @@
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-orange.svg" alt="License: MIT" /></a>
-  <a href="https://github.com/mars-llm/super-giovanni-llm/actions/workflows/deploy-pages.yml"><img src="https://github.com/mars-llm/super-giovanni-llm/actions/workflows/deploy-pages.yml/badge.svg" alt="CI and Pages" /></a>
+  <a href="https://github.com/mars-llm/super-giovanni-llm/actions/workflows/ci.yml"><img src="https://github.com/mars-llm/super-giovanni-llm/actions/workflows/ci.yml/badge.svg" alt="Verify CI" /></a>
+  <a href="https://github.com/mars-llm/super-giovanni-llm/actions/workflows/deploy-pages.yml"><img src="https://github.com/mars-llm/super-giovanni-llm/actions/workflows/deploy-pages.yml/badge.svg" alt="Deploy Pages" /></a>
   <img src="https://img.shields.io/badge/Runtime%20Deps-0-2ea44f.svg" alt="Zero Runtime Dependencies" />
   <img src="https://img.shields.io/badge/WASM%20Model-98.4%20KiB-ff7300.svg" alt="98.4 KiB Micro-WASM" />
 </p>
@@ -23,8 +24,8 @@
 
 Endless Super Giovanni runs compact 10-class convolutional tile decoders (not an LLM, despite the repository name) across three subsystems:
 
-1. **Primary Target — Stock 1985 NES Cartridge (`nes/`):** Playable `40 KiB` 1985 `NROM-256` ROM targeting unmodified `1.789773 MHz` MOS 6502 hardware (`34,126` decoder params / `12,339` active ternary & 5-level weights with weight-tied `2×2` metatile pipe templates; `D1`+`D2` compiled into unrolled 3-cycle `ADC`/`SBC` opcodes covering `76.9%` of runtime ops, `FC0`/`FC1`/`D0` as compact zero-multiply tables; `32,149 / 32,762 B` PRG (`613 B` free), `1,963 / 2,048 B` stock RAM, `0.832 s` raw compute / `0.887 s` live background forging in Mesen 2, `START`-timing-seeded LFSR; `99.06%` untouched neural tiles, `41.5%` zero-edit raw screens, `94.2%` raw playability, `51.4%` raw paired pipes, `88.5%` raw `2×2` corpus match vs. `0.0%` / `69.9%` noise, `0/400` memorized windows; verified in headless dot-accurate Mesen 2 with `224/224` Stage 1 bit parity, physical NES-001 PCB test open; plus a faster `128 KiB` 1986 `UNROM-128` alternative at `0.602 s` raw / `0.636 s` Mesen 2 BG with `70.8%` zero-edit raw screens and `71.4%` raw paired pipes). A `27.9 KiB` WASM launcher plays both ROMs in the browser at 60 FPS with 4-channel 2A03 audio.
-2. **Intermediate Milestone — Browser Prototype (`web/`):** A C99 WebAssembly SIMD128 kernel (`6.87 KiB`) and QAT-INT4 weights (`91.53 KiB`, `98.40 KiB` total, `169,794` decoder params) run inside a Web Worker. The decoder produces 32-tile chunks in `0.068 ms` (`98.91%` untouched neural tiles, `90.8%` raw → `99.6%` repaired playability under the same validator where row-wise noise scores `4.1%` raw and `0.0%` raw paired pipes vs. `72.4%` for the decoder; `0` runtime npm dependencies, `382 KiB` total production bundle).
+1. **Primary Target — Stock 1985 NES Cartridge (`nes/`):** Playable `40 KiB` 1985 `NROM-256` ROM targeting unmodified `1.789773 MHz` MOS 6502 hardware (`34,126` decoder params / `12,339` active ternary & 5-level weights with weight-tied `2×2` metatile pipe templates; `D1`+`D2` compiled into unrolled 3-cycle `ADC`/`SBC` opcodes covering `76.9%` of runtime ops, `FC0`/`FC1`/`D0` as compact zero-multiply tables; `32,149 / 32,762 B` PRG (`613 B` free), `1,963 / 2,048 B` stock RAM, `0.832 s` mean raw compute / `0.887 s` live background forging in Mesen 2, `START`-timing-seeded LFSR; `99.06%` untouched neural tiles, `41.5%` zero-edit raw screens, `51.4%` raw paired pipes, `90.1%` raw `2×2` corpus match vs. `0.0%` / `79.4%` noise, `99.5%` NES-physics reachability, `0/400` memorized windows; verified in headless dot-accurate Mesen 2 with `224/224` Stage 1 bit parity, physical NES-001 PCB test open; plus a faster `128 KiB` 1986 `UNROM-128` alternative at `0.602 s` raw / `0.636 s` Mesen 2 BG with `70.8%` zero-edit raw screens and `71.4%` raw paired pipes). A `27.9 KiB` WASM launcher plays both ROMs in the browser at 60 FPS with 4-channel 2A03 audio.
+2. **Intermediate Milestone — Browser Prototype (`web/`):** A C99 WebAssembly SIMD128 kernel (`6.87 KiB`) and QAT-INT4 weights (`91.53 KiB`, `98.40 KiB` total, `169,794` decoder params) run inside a Web Worker. The decoder produces 32-tile chunks in `0.068 ms` (`98.91%` untouched neural tiles, `90.8%` raw → `99.6%` repaired playability, `72.4%` raw paired pipes and `93.0%` `2×2` corpus match vs. `0.1%` / `79.3%` for row-wise noise; `0` runtime npm dependencies, `382 KiB` total production bundle).
 3. **Python ML Pipelines (`src/`):** Scripts generate original synthetic levels (`data/giovanni_public/`, `data/giovanni_pro/`), train Tile-VAE and QAT-INT4 decoders, and export ONNX and Micro-WASM binaries.
 
 ### Live Demos & Engineering Article (GitHub Pages Default Deployment)
@@ -57,10 +58,11 @@ pip install -r requirements.txt
 
 ### Configuration
 
-Copy `.env.example` to `.env` if you want custom toolchain paths or a custom launcher port:
+Copy `.env.example` to `.env` and export its variables (`set -a; source .env; set +a`) if you want custom toolchain paths or a custom launcher port:
 
 ```bash
 cp .env.example .env
+set -a && source .env && set +a
 ```
 
 The project requires zero API keys and makes zero external network calls at runtime.
@@ -76,7 +78,7 @@ cd web && npm run dev
 ./nes/play_nes.sh --rom unrom
 ./nes/play_nes.sh --native
 
-# 3. Run the 7-stage end-to-end verification suite (~26 s)
+# 3. Run the 7-stage end-to-end verification suite (~35-40 s)
 bash scripts/verify_from_scratch.sh
 
 # 4. Stage unified GitHub Pages bundle (_site/ = 1985 NES Demo + Article + Launcher + Browser Prototype)
@@ -85,13 +87,14 @@ bash scripts/stage_pages.sh _site
 
 **Browser controls:** `←`/`→` or `A`/`D` Move · `Space`/`W`/`↑` Jump · `Shift` Sprint · `P` Pause · `B` AI Auto-Runner · `H` HUD · `N` Chiptune BGM · `M` Mute · `R` Reset · `?` Help.
 
-**NES ROM controls:** `←`/`→` (`A`/`D`) D-Pad · `Space`/`Z`/`↑` A (Jump) · `Shift`/`X` B (Sprint) · `Enter` START (Start / Pause and 6502 Neural Net Schematic) · `Tab`/`C` SELECT (`1P` / `AI Demo`) · `1`/`2` Switch Cartridge · `R` Reset.
+**NES ROM controls:** `←`/`→` (`A`/`D`) D-Pad · `Space`/`Z`/`↑` A (Jump) · `Shift`/`X` B (Sprint) · `Enter` START (Start / Pause and 6502 Neural Net Schematic) · `C` SELECT (`1P` / `AI Demo`) · `Esc` Release Canvas Focus · `1`/`2` Switch Cartridge · `R` Reset.
 
 ### Examples
 
 ```bash
-# Generate original synthetic tilemaps and preview strips
+# Generate original synthetic tilemaps (60 public / 180 full training corpus)
 python src/create_giovanni_dataset.py --num_levels 60 --export_images --theme overworld
+python src/create_giovanni_dataset.py --num_levels 180 --output_dir data/giovanni_pro
 
 # Train the Tile-Space VAE and render multi-biome levels
 python src/train_tile_vae.py --tilemap_dir data/giovanni_public/tilemaps --epochs 60 --batch_size 64
@@ -105,7 +108,8 @@ python src/export_micro_wasm.py
 # Run controlled same-validator baseline comparison (Row-Wise Noise vs ONNX vs Micro-WASM vs 1985 NES)
 python src/benchmark_baselines.py
 
-# Retrain 6502 QAT weights from scratch (~2.5 min) or deterministically rebuild & verify both ROMs
+# Retrain both 6502 QAT decoders from scratch (~7.3 min) and deterministically rebuild & verify both ROMs
+python nes/train_nes6502.py
 python nes/build_nes6502_rom.py --verify --screens 8
 ```
 

@@ -24,14 +24,22 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Install Python dependencies and pip-licenses
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install Python and Node dependencies
         run: |
           python -m pip install --upgrade pip
           pip install --extra-index-url https://download.pytorch.org/whl/cpu -r requirements.txt
           pip install pip-licenses
+          (cd web && npm ci)
 
-      - name: Run Python smoke and contract tests
-        run: python tests/test_smoke.py
+      - name: Run full 7-stage from-scratch verification and deterministic ROM rebuild
+        run: PYTHON_BIN="$(command -v python3)" bash scripts/verify_from_scratch.sh
 
       - name: Check Python dependency licenses
         run: |

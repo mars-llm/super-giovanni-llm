@@ -484,8 +484,9 @@
       gap: 0;
     }
     body.is-inline .screen-frame {
+      box-sizing: content-box;
       width: 512px;
-      max-width: 100%;
+      max-width: calc(100% - 2px);
       margin: 0 auto;
       border: 1px solid #2b3042;
       box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
@@ -825,8 +826,17 @@
       Space: 0x01, KeyZ: 0x01, KeyK: 0x01,
       ShiftLeft: 0x02, ShiftRight: 0x02, KeyX: 0x02, KeyJ: 0x02,
       Enter: 0x08,
-      Tab: 0x04, KeyC: 0x04,
+      KeyC: 0x04,
     };
+    const pressedKeyCodes = new Set();
+    function syncKeyMask() {
+      let m = 0;
+      for (const code of pressedKeyCodes) {
+        const b = KEY_TO_BIT[code];
+        if (b) m |= b;
+      }
+      keyMask = m;
+    }
 
     let activeSampleRate = 48000;
 
@@ -1126,30 +1136,35 @@
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       ensureAudio();
       if (!e.repeat) {
-        if (e.code === "Digit1") { e.preventDefault(); loadSlot("nrom"); return; }
-        if (e.code === "Digit2") { e.preventDefault(); loadSlot("unrom"); return; }
+        if (e.code === "Escape" && document.activeElement === screenFrame) {
+          screenFrame.blur();
+          return;
+        }
+        if (e.code === "Digit1") { e.preventDefault(); loadSlot("nrom").catch((err) => { ui.statusText.textContent = `LOAD ERROR: ${err.message}`; }); return; }
+        if (e.code === "Digit2") { e.preventDefault(); loadSlot("unrom").catch((err) => { ui.statusText.textContent = `LOAD ERROR: ${err.message}`; }); return; }
         if (e.code === "KeyR") { e.preventDefault(); triggerReset(); return; }
         if (e.code === "KeyP") { e.preventDefault(); togglePause(); return; }
         if (e.code === "KeyM") { e.preventDefault(); toggleAudio(); return; }
       }
-      // Preserve keyboard Tab focus navigation unless the NES screen has focus
-      if (e.code === "Tab" && document.activeElement !== screenFrame) return;
       const bit = KEY_TO_BIT[e.code];
       if (bit) {
         e.preventDefault();
-        keyMask |= bit;
+        pressedKeyCodes.add(e.code);
+        syncKeyMask();
       }
     });
 
     window.addEventListener("keyup", (e) => {
       const bit = KEY_TO_BIT[e.code];
       if (bit) {
-        if (e.code !== "Tab" || document.activeElement === screenFrame) e.preventDefault();
-        keyMask &= ~bit;
+        e.preventDefault();
+        pressedKeyCodes.delete(e.code);
+        syncKeyMask();
       }
     });
 
     window.addEventListener("blur", () => {
+      pressedKeyCodes.clear();
       keyMask = 0;
       padUiMask = 0;
       document.querySelectorAll(".pad-key.pressed").forEach((el) => el.classList.remove("pressed"));
@@ -1157,11 +1172,15 @@
 
     document.addEventListener("visibilitychange", () => {
       if (document.hidden) {
+        pressedKeyCodes.clear();
         keyMask = 0;
         padUiMask = 0;
+        if (apuNode) apuNode.port.postMessage({ type: "clear" });
+        if (audioCtx && audioCtx.state === "running") audioCtx.suspend().catch(() => {});
       } else {
         accumMs = 0;
         lastTs = 0;
+        if (audioCtx && audioCtx.state === "suspended" && !audioMuted) audioCtx.resume().catch(() => {});
       }
     });
 
@@ -1223,8 +1242,8 @@
       updateAudioUi();
     }
 
-    ui.btnNrom.addEventListener("click", () => { ensureAudio(); loadSlot("nrom"); });
-    ui.btnUnrom.addEventListener("click", () => { ensureAudio(); loadSlot("unrom"); });
+    ui.btnNrom.addEventListener("click", () => { ensureAudio(); loadSlot("nrom").catch((err) => { ui.statusText.textContent = `LOAD ERROR: ${err.message}`; }); });
+    ui.btnUnrom.addEventListener("click", () => { ensureAudio(); loadSlot("unrom").catch((err) => { ui.statusText.textContent = `LOAD ERROR: ${err.message}`; }); });
     ui.btnPause.addEventListener("click", togglePause);
     ui.btnAudio.addEventListener("click", () => { ensureAudio(); toggleAudio(); });
     ui.btnCrt.addEventListener("click", () => {
@@ -1243,7 +1262,7 @@
         const ram = new Uint8Array(memory.buffer, NES_BASE + layout.ramOff, 2048);
         const onTitle = t[22] === 1;
         const mode = t[15];
-        const gameOver = ((t[24] & 2) === 2);
+        const gameOver = ((t[31] & 2) === 2);
         if (onTitle) {
           if (ram[0x078C] === 1) queueTap(0x04);
           queueTap(0x08);
@@ -1263,7 +1282,7 @@
         const ram = new Uint8Array(memory.buffer, NES_BASE + layout.ramOff, 2048);
         const onTitle = t[22] === 1;
         const mode = t[15];
-        const gameOver = ((t[24] & 2) === 2);
+        const gameOver = ((t[31] & 2) === 2);
         if (onTitle) {
           if (ram[0x078C] === 0) queueTap(0x04);
           queueTap(0x08);
@@ -1299,7 +1318,10 @@
       });
     }
 
+    const parentOrigin = window.location.origin && window.location.origin !== "null" ? window.location.origin : "*";
     window.addEventListener("message", (e) => {
+      if (e.source !== window.parent) return;
+      if (parentOrigin !== "*" && e.origin !== parentOrigin) return;
       if (e.data && e.data.type === "ges-vis") {
         autoPausedByParent = !e.data.visible;
         if (autoPausedByParent && apuNode) apuNode.port.postMessage({ type: "clear" });
@@ -1309,17 +1331,25 @@
 
     async function handleLocalFile(file) {
       if (!file) return;
+      if (!layout) {
+        ui.statusText.textContent = "WASM INITIALIZING — TRY AGAIN";
+        return;
+      }
+      if (file.size < 16 || file.size > layout.romCap) {
+        ui.statusLed.className = "led gameover";
+        ui.statusText.textContent = `LOAD FAILED: ROM SIZE ${file.size} B OUTSIDE 16..${layout.romCap} B`;
+        ui.romFile.value = "";
+        return;
+      }
       try {
         await ensureAudio();
         const bytes = new Uint8Array(await file.arrayBuffer());
+        loadRomBytes(bytes, file.name, "CUSTOM");
         customRomBytes = bytes;
         customRomName = file.name;
         ui.btnNrom.classList.remove("active");
         ui.btnUnrom.classList.remove("active");
-        loadRomBytes(bytes, file.name, "CUSTOM");
       } catch (err) {
-        customRomBytes = null;
-        customRomName = "";
         ui.statusLed.className = "led gameover";
         ui.statusText.textContent = `LOAD FAILED: ${err.message}`;
         console.error(err);
@@ -1421,7 +1451,7 @@
             const shell = document.querySelector(".shell");
             const h = Math.ceil((shell ? shell.getBoundingClientRect().height : document.body.scrollHeight));
             if (h > 100) {
-              try { window.parent?.postMessage({ type: "ges-height", height: h }, "*"); } catch {}
+              try { window.parent?.postMessage({ type: "ges-height", height: h }, parentOrigin); } catch {}
             }
           };
           if ("ResizeObserver" in window) {

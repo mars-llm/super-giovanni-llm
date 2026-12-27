@@ -333,7 +333,19 @@ def test_seam_safety_and_stitched_boundary_invariants() -> None:
     coin_wall = flat.copy()
     coin_wall[:, 15] = CHAR_TO_IDX["o"]
     _check(is_stitched_playable(flat, coin_wall) is True, "Coins were erroneously treated as solid!")
-    print("✅ test_seam_safety_and_stitched_boundary_invariants passed (col-31 wall, cross-seam pipe, row-8 pit, pit-tail seed, coins)")
+
+    # 6) Unreachable cavity beneath an elevated slab in prevChunk cannot mask an upper wall in nextChunk
+    prev_cavity = flat.copy()
+    prev_cavity[9:12, 21] = CHAR_TO_IDX["S"]
+    prev_cavity[9, 22:32] = CHAR_TO_IDX["S"]
+    next_upper_wall = flat.copy()
+    next_upper_wall[9, 0:6] = CHAR_TO_IDX["S"]
+    next_upper_wall[0:9, 1] = CHAR_TO_IDX["S"]
+    _check(
+        is_stitched_playable(prev_cavity, next_upper_wall) is False,
+        "is_stitched_playable missed unreachable cavity + upper wall softlock!",
+    )
+    print("✅ test_seam_safety_and_stitched_boundary_invariants passed (col-31 wall, cross-seam pipe, row-8 pit, pit-tail seed, coins, cavity+wall)")
 
 
 if __name__ == "__main__":
