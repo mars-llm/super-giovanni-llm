@@ -156,6 +156,7 @@ Full from-zero training scripts for every model are included in the repository (
 ### Play, Download & Inspect Source
 
 - **Live 1985 NES Demo & Full Article (GitHub Pages):** [mars-llm.github.io/super-giovanni-llm](https://mars-llm.github.io/super-giovanni-llm/)
+- **Launch Thread on X:** [x.com/Marsmensch/status/2137197217911820546](https://x.com/Marsmensch/status/2137197217911820546)
 - **Full-Screen 1985 `40 KiB` NES Launcher + `.nes` Download:** [mars-llm.github.io/super-giovanni-llm/nes/launcher/](https://mars-llm.github.io/super-giovanni-llm/nes/launcher/) *(faster `128 KiB` 1986 UNROM alternative: [`?rom=unrom`](https://mars-llm.github.io/super-giovanni-llm/nes/launcher/?rom=unrom))*
 - **Intermediate Milestone — `101.33 KiB` Micro-WASM Browser Prototype:** [mars-llm.github.io/super-giovanni-llm/play/](https://mars-llm.github.io/super-giovanni-llm/play/)
 - **GitHub Repository & All Sources (MIT):** [github.com/mars-llm/super-giovanni-llm](https://github.com/mars-llm/super-giovanni-llm) ([formal verification dossier](https://github.com/mars-llm/super-giovanni-llm/blob/main/docs/VERIFICATION.md) · [6502 ROM compiler](https://github.com/mars-llm/super-giovanni-llm/blob/main/nes/build_nes6502_rom.py) · [6502 QAT trainer](https://github.com/mars-llm/super-giovanni-llm/blob/main/nes/train_nes6502.py) · [C99 WASM kernel](https://github.com/mars-llm/super-giovanni-llm/blob/main/src/wasm/giovanni_decoder.c) · [30-second verification script](https://github.com/mars-llm/super-giovanni-llm/blob/main/scripts/verify_from_scratch.sh))

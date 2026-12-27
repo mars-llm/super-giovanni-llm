@@ -16,6 +16,22 @@
   <img src="https://img.shields.io/badge/WASM%20Model-101.3%20KiB-ff7300.svg" alt="101.3 KiB Micro-WASM" />
 </p>
 
+<p align="center">
+  <a href="https://mars-llm.github.io/super-giovanni-llm/">
+    <img src="docs/assets/super_giovanni_1985_6502_live.gif" alt="Endless Super Giovanni live 1985 40 KiB NROM-256 NES gameplay capture" width="512" />
+  </a>
+</p>
+
+<p align="center">
+  <a href="https://mars-llm.github.io/super-giovanni-llm/"><strong>Play Live 1985 NES Demo &amp; Read the Full Article</strong></a>
+  &nbsp;&middot;&nbsp;
+  <a href="https://x.com/Marsmensch/status/2137197217911820546"><strong>X Thread</strong></a>
+  &nbsp;&middot;&nbsp;
+  <a href="https://mars-llm.github.io/super-giovanni-llm/nes/launcher/"><strong>Full-Screen NES Launcher</strong></a>
+  &nbsp;&middot;&nbsp;
+  <a href="https://mars-llm.github.io/super-giovanni-llm/play/"><strong>101.3 KiB Browser Prototype</strong></a>
+</p>
+
 ---
 
 ## For Humans
@@ -28,9 +44,10 @@ Endless Super Giovanni runs compact 10-class convolutional tile decoders (not an
 2. **Intermediate Milestone — Browser Prototype (`web/`):** A C99 WebAssembly SIMD128 kernel (`9.80 KiB`) and QAT-INT4 weights (`91.53 KiB`, `101.33 KiB` total, `169,794` decoder params) run inside a Web Worker. The decoder produces 32-tile chunks in `0.062 ms` median (`98.91%` untouched neural tiles, `90.6%` raw → `99.3%` repaired playability, `72.4%` raw paired pipes and `93.0%` `2×2` corpus match vs. `0.1%` / `79.3%` for row-wise noise; 4-canvas static ring pool, Power Core shield & 1-UP Core pickups, varied clouds/horizon props; `0` runtime npm dependencies).
 3. **Python ML Pipelines (`src/`):** Scripts generate original synthetic levels (`data/giovanni_public/`, `data/giovanni_pro/`), train Tile-VAE and QAT-INT4 decoders, and export ONNX and Micro-WASM binaries.
 
-### Live Demos & Engineering Article (GitHub Pages Default Deployment)
+### Live Demos, Engineering Article & X Thread
 
-- **1985 NES Demo + Full Illustrated Article (Default Deployment):** https://mars-llm.github.io/super-giovanni-llm/
+- **1985 NES Demo + Full Illustrated Article (GitHub Pages):** https://mars-llm.github.io/super-giovanni-llm/
+- **Launch Thread on X:** https://x.com/Marsmensch/status/2137197217911820546
 - **Full-Screen 1985 `40 KiB` NES Cartridge Launcher + `.nes` download:** https://mars-llm.github.io/super-giovanni-llm/nes/launcher/ *(faster `128 KiB` 1986 UNROM alternative: [`?rom=unrom`](https://mars-llm.github.io/super-giovanni-llm/nes/launcher/?rom=unrom))*
 - **Intermediate Milestone — Browser Prototype (`101.3 KiB` Micro-WASM):** https://mars-llm.github.io/super-giovanni-llm/play/
 
@@ -117,6 +134,7 @@ python nes/build_nes6502_rom.py --verify --screens 8
 
 - **Formal verification & reproducibility dossier (all metrics, Mesen 2 proof, test commands):** [docs/VERIFICATION.md](docs/VERIFICATION.md)
 - **Engineering Article + Live 1985 NES Demo (GitHub Pages):** https://mars-llm.github.io/super-giovanni-llm/
+- **Launch Thread on X:** https://x.com/Marsmensch/status/2137197217911820546
 - **Article Markdown Source:** [docs/article/endless_super_giovanni_x_article.md](docs/article/endless_super_giovanni_x_article.md)
 - **Compression frontier and 1,000/2,000-chunk marathons:** [docs/M4_BENCHMARKS.md](docs/M4_BENCHMARKS.md)
 - **Pixel-DCGAN vs. Tile-VAE metrics:** [docs/ARTICLE_METRICS.md](docs/ARTICLE_METRICS.md)
