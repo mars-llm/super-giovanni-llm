@@ -106,17 +106,31 @@ export interface Particle {
   kind: "brick" | "coin" | "spark";
 }
 
+export interface PowerUp {
+  kind: "power_core" | "one_up";
+  x: number;
+  y: number;
+  prevX: number;
+  prevY: number;
+  vx: number;
+  vy: number;
+  alive: boolean;
+}
+
 export class GameEngine {
   public player: Player;
   public enemies: Enemy[] = [];
   public bosses: SuperEnemy[] = [];
   public projectiles: BossProjectile[] = [];
   public particles: Particle[] = [];
+  public powerUps: PowerUp[] = [];
   public cameraX = 0;
   public prevCameraX = 0;
 
   public score = 0;
   public coins = 0;
+  public lives = 3;
+  public powerShield = false;
   public stomps = 0;
   public bossesDefeated = 0;
   public shakeTimer = 0;
@@ -133,6 +147,7 @@ export class GameEngine {
   public paused = false;
   public gameOver = false;
   public elapsedSec = 0;
+  private qBlockHits = 0;
 
   private nextEnemyId = 1;
   private prevJumpHeld = false;
@@ -237,12 +252,16 @@ export class GameEngine {
     this.bosses = [];
     this.projectiles = [];
     this.particles = [];
+    this.powerUps = [];
     this.world.reset();
     this.player = this.makeInitialPlayer();
     this.cameraX = 0;
     this.prevCameraX = 0;
     this.score = 0;
     this.coins = 0;
+    this.lives = 3;
+    this.powerShield = false;
+    this.qBlockHits = 0;
     this.stomps = 0;
     this.bossesDefeated = 0;
     this.shakeTimer = 0;
@@ -572,12 +591,18 @@ export class GameEngine {
     // Stream AI chunks ahead & evict old ones
     this.world.updateStreaming(this.cameraX, p.x);
 
-    // Update enemies, neural Super-Enemies, projectiles & ambient 2C02 FX (stop immediately on death!)
+    // Update enemies, neural Super-Enemies, projectiles, power-ups & ambient 2C02 FX (stop immediately on death!)
+    this.updatePowerUps(dt);
     this.updateEnemies(dt);
     if (this.gameOver) return;
     this.updateBossesAndFx(dt);
     if (this.gameOver) return;
     this.updateParticles(dt);
+
+    if (!this.usedAutoRunnerThisRun && this.score > this.highScore) {
+      this.highScore = this.score;
+      this.safeSetStorage("giovanni_highscore", String(this.highScore));
+    }
 
     // Pit / Lava fall check
     if (p.y > GAMEPLAY_H * TILE_PX + 24) {
@@ -599,7 +624,7 @@ export class GameEngine {
         p.prevX = p.x;
         p.prevY = p.y;
       } else {
-        this.triggerGameOver();
+        this.handlePlayerDamage(true);
       }
     }
   }
@@ -685,23 +710,43 @@ export class GameEngine {
 
     if (t === Tile.Question) {
       this.world.setTile(col, row, Tile.Used);
-      this.coins += 1;
-      this.score += 200;
-      this.audio.coin();
-      this.particles.push({
-        x: wx,
-        y: wy - 4,
-        vx: 0,
-        vy: -170,
-        life: 0.45,
-        maxLife: 0.45,
-        color: "#fccc00",
-        size: 6,
-        kind: "coin",
-      });
+      this.qBlockHits += 1;
+      const spawnOneUp = this.qBlockHits % 10 === 0;
+      const spawnPower = !spawnOneUp && this.qBlockHits % 3 === 1 && !this.powerShield;
+      if ((spawnOneUp || spawnPower) && this.powerUps.length < 3) {
+        const px = col * TILE_PX + 3;
+        const py = Math.max(TILE_PX, (row - 1) * TILE_PX + 2);
+        this.powerUps.push({
+          kind: spawnOneUp ? "one_up" : "power_core",
+          x: px,
+          y: py,
+          prevX: px,
+          prevY: py,
+          vx: 58,
+          vy: -95,
+          alive: true,
+        });
+        this.score += 100;
+        this.audio.coin();
+      } else {
+        this.coins += 1;
+        this.score += 200;
+        this.audio.coin();
+        this.particles.push({
+          x: wx,
+          y: wy - 4,
+          vx: 0,
+          vy: -170,
+          life: 0.45,
+          maxLife: 0.45,
+          color: "#fccc00",
+          size: 6,
+          kind: "coin",
+        });
+      }
     } else if (t === Tile.Brick) {
       this.world.setTile(col, row, Tile.Sky);
-      this.score += 50;
+      this.score += this.powerShield ? 100 : 50;
       this.audio.brickBreak();
       for (const [vx, vy] of [[-70, -180], [70, -180], [-45, -120], [45, -120]]) {
         this.particles.push({
@@ -857,8 +902,8 @@ export class GameEngine {
             this.audio.bump();
           }
         } else if (this.playerInvTimer <= 0) {
-          this.triggerGameOver();
-          return;
+          this.handlePlayerDamage(false);
+          if (this.gameOver) return;
         }
       }
     }
@@ -1069,8 +1114,8 @@ export class GameEngine {
             this.audio.bump();
           }
         } else if (this.playerInvTimer <= 0) {
-          this.triggerGameOver();
-          return;
+          this.handlePlayerDamage(false);
+          if (this.gameOver) return;
         }
       }
     }
@@ -1118,8 +1163,8 @@ export class GameEngine {
             this.audio.bump();
           }
         } else if (this.playerInvTimer <= 0) {
-          this.triggerGameOver();
-          return;
+          this.handlePlayerDamage(false);
+          if (this.gameOver) return;
         }
       }
     }
@@ -1177,6 +1222,126 @@ export class GameEngine {
       write++;
     }
     list.length = write;
+  }
+
+  private handlePlayerDamage(isPit: boolean): void {
+    const p = this.player;
+    if (!isPit && this.powerShield) {
+      this.powerShield = false;
+      this.playerInvTimer = 1.25;
+      this.canCutJump = false;
+      p.vy = -215;
+      this.shakeTimer = 0.14;
+      this.audio.bump();
+      for (let i = 0; i < 8; i++) {
+        this.particles.push({
+          x: p.x + p.w * 0.5,
+          y: p.y + p.h * 0.5,
+          vx: (Math.random() - 0.5) * 160,
+          vy: -40 - Math.random() * 110,
+          life: 0.32,
+          maxLife: 0.32,
+          color: i % 2 === 0 ? "#48d8ff" : "#ff8c2b",
+          size: 3,
+          kind: "spark",
+        });
+      }
+      return;
+    }
+    if (this.lives > 1) {
+      this.lives -= 1;
+      this.powerShield = false;
+      this.playerInvTimer = 1.35;
+      this.canCutJump = false;
+      this.audio.bump();
+      if (isPit) {
+        let safeCol = Math.max(2, Math.floor(p.x / TILE_PX) - 2);
+        for (let off = 0; off < 14; off++) {
+          if (this.world.isSolid(safeCol + off, GAMEPLAY_H - 2)) {
+            safeCol += off;
+            break;
+          }
+        }
+        p.x = Math.min(this.world.getMaxSafeWorldX() - p.w, safeCol * TILE_PX);
+        p.y = 4 * TILE_PX;
+        p.vx = 0;
+        p.vy = 0;
+        p.prevX = p.x;
+        p.prevY = p.y;
+      } else {
+        p.vy = -225;
+      }
+      return;
+    }
+    this.lives = 0;
+    this.triggerGameOver();
+  }
+
+  private updatePowerUps(dt: number): void {
+    const p = this.player;
+    for (const it of this.powerUps) {
+      if (!it.alive) continue;
+      it.prevX = it.x;
+      it.prevY = it.y;
+      if (it.x < this.cameraX - 64 || it.y > GAMEPLAY_H * TILE_PX + 24) {
+        it.alive = false;
+        continue;
+      }
+      const nextX = it.x + it.vx * dt;
+      const sideCol = Math.floor((it.vx > 0 ? nextX + 10 : nextX) / TILE_PX);
+      const midRow = Math.floor((it.y + 5) / TILE_PX);
+      if (this.world.isSolid(sideCol, midRow)) {
+        it.vx = -it.vx;
+      } else {
+        it.x = nextX;
+      }
+      it.vy = Math.min(360, it.vy + 780 * dt);
+      it.y += it.vy * dt;
+      const botRow = Math.floor((it.y + 10) / TILE_PX);
+      const cMid = Math.floor((it.x + 5) / TILE_PX);
+      if (it.vy >= 0 && this.world.isSolid(cMid, botRow)) {
+        it.y = botRow * TILE_PX - 10;
+        it.vy = 0;
+      }
+      const overlap =
+        p.x < it.x + 10 &&
+        p.x + p.w > it.x &&
+        p.y < it.y + 10 &&
+        p.y + p.h > it.y;
+      if (overlap) {
+        it.alive = false;
+        if (it.kind === "one_up") {
+          this.lives = Math.min(9, this.lives + 1);
+          this.score += 1000;
+          this.audio.bossKo();
+        } else {
+          this.powerShield = true;
+          this.score += 500;
+          this.audio.bossHit();
+        }
+        for (let i = 0; i < 8; i++) {
+          this.particles.push({
+            x: it.x + 5,
+            y: it.y + 5,
+            vx: (Math.random() - 0.5) * 140,
+            vy: -50 - Math.random() * 100,
+            life: 0.36,
+            maxLife: 0.36,
+            color: it.kind === "one_up" ? "#56e36a" : "#48d8ff",
+            size: 3,
+            kind: "spark",
+          });
+        }
+      }
+    }
+    let w = 0;
+    for (let i = 0; i < this.powerUps.length; i++) {
+      if (this.powerUps[i].alive) {
+        if (w !== i) this.powerUps[w] = this.powerUps[i];
+        w++;
+      }
+    }
+    this.powerUps.length = w;
   }
 
   private triggerGameOver(): void {

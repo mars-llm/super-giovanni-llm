@@ -55,9 +55,9 @@ OPS = {
     "CMP": {"imm": 0xC9, "zp": 0xC5, "abs": 0xCD, "aby": 0xD9},
     "CPX": {"imm": 0xE0, "zp": 0xE4},
     "CPY": {"imm": 0xC0, "zp": 0xC4},
-    "AND": {"imm": 0x29, "zp": 0x25},
-    "ORA": {"imm": 0x09, "zp": 0x05},
-    "EOR": {"imm": 0x49, "zp": 0x45},
+    "AND": {"imm": 0x29, "zp": 0x25, "abs": 0x2D, "abx": 0x3D},
+    "ORA": {"imm": 0x09, "zp": 0x05, "abs": 0x0D, "abx": 0x1D},
+    "EOR": {"imm": 0x49, "zp": 0x45, "abs": 0x4D, "abx": 0x5D},
     "BIT": {"zp": 0x24, "abs": 0x2C},
     "INC": {"zp": 0xE6, "zpx": 0xF6, "abs": 0xEE},
     "DEC": {"zp": 0xC6, "abs": 0xCE},
@@ -508,6 +508,131 @@ def build_chr_rom() -> bytes:
     put_tile(62, ["22222222","22222222","22222222","22222222","22222222","11111111","11111111","11111111"])  # Bottom edge + shadow
     put_tile(63, ["22222211","22222211","22211211","22211211","22222211","11111111","11111111","11111111"])  # BR corner + shadow
 
+    # ── Higher-Variance 1985 Overworld Clouds, Horizon Props & Alternate Tile Skins (0x8E..0xAB — 30 free Bank-0 tiles!) ──
+    # 0x8E..0x91: Small 16x16 1-puff Sky Cloud (2x2 tiles, Pal 3)
+    put_meta16(0x8E, [
+        ".....111111.....",
+        "....13333331....",
+        "...1333333331...",
+        ".11333333333311.",
+        "1333333333333331",
+        "1333333333333331",
+        "1333333333333321",
+        "1233333333333221",
+        ".12223333222221.",
+        "..111111111111..",
+        "................",
+        "................",
+        "................",
+        "................",
+        "................",
+        "................",
+    ])
+    # 0x92..0x97: Twin-Dome Fluffy Sky Cloud (24x16 = 3x2 tiles, Pal 3)
+    cloud_twin = [
+        "....11111.....11111.....",
+        "...1333331...1333331....",
+        "..1333333311133333331...",
+        ".133333333333333333331..",
+        "13333333333333333333331.",
+        "133333333333333333333331",
+        "133333333333333333333331",
+        "133333333333333333333321",
+        "123333333333333333333221",
+        ".1223333223333322333221.",
+        "..12222222222222222221..",
+        "...111111111111111111...",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+    ]
+    for ci in range(3):
+        put_tile(0x92 + ci, [r[ci * 8 : (ci + 1) * 8] for r in cloud_twin[:8]])
+        put_tile(0x95 + ci, [r[ci * 8 : (ci + 1) * 8] for r in cloud_twin[8:]])
+    # 0x98..0x9D: Rounded Grassy Horizon Hill (24x16 = 3x2 tiles, Pal 2 green)
+    hill24 = [
+        "........................",
+        ".........111111.........",
+        "........13332221........",
+        ".......1332222221.......",
+        "......133222112221......",
+        ".....13322222222221.....",
+        "....1332211222222221....",
+        "...133222222222112221...",
+        "..13322222222222222221..",
+        ".1332222112222222222221.",
+        ".1222222222222221122221.",
+        "132222222222222222222221",
+        "122221122222222222222221",
+        "122222222222211222222221",
+        "122222222222222222222221",
+        "111111111111111111111111",
+    ]
+    for hi in range(3):
+        put_tile(0x98 + hi, [r[hi * 8 : (hi + 1) * 8] for r in hill24[:8]])
+        put_tile(0x9B + hi, [r[hi * 8 : (hi + 1) * 8] for r in hill24[8:]])
+    # 0x9E..0xA3: Low Horizon Picket Fence (24x16 = 3x2 tiles, Pal 2)
+    fence24 = [
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+        "..111....111....111.....",
+        ".13321..13321..13321....",
+        ".132211113221111322111..",
+        ".1322333132233313223321.",
+        ".1322222132222213222221.",
+        ".132211113221111322111..",
+        ".13221..13221..13221....",
+        ".132211113221111322111..",
+        ".1322333132233313223321.",
+        ".1322222132222213222221.",
+        ".13221..13221..13221....",
+        "111111111111111111111111",
+    ]
+    for fi in range(3):
+        put_tile(0x9E + fi, [r[fi * 8 : (fi + 1) * 8] for r in fence24[:8]])
+        put_tile(0xA1 + fi, [r[fi * 8 : (fi + 1) * 8] for r in fence24[8:]])
+    # 0xA4..0xA7: Alternate Weathered Stone Ground ('X' visual variant 2)
+    put_meta16(0xA4, [
+        ".3333333331.3331",
+        "3222222222132221",
+        "3222122222132221",
+        "3222222221132221",
+        "3222222211132211",
+        "1111111111111111",
+        ".33331.333333331",
+        "3222213222222221",
+        "3222213221222221",
+        "3222213222222221",
+        "3222113222222211",
+        "1111111111111111",
+        ".33333331.333331",
+        "3222222213222221",
+        "3222222113222211",
+        ".11111111111111.",
+    ])
+    # 0xA8..0xAB: Alternate Riveted Brick ('S' visual variant 2)
+    put_meta16(0xA8, [
+        "3333333133333331",
+        "3212222132222121",
+        "3222222132222221",
+        "1111111111111111",
+        "3331333333313333",
+        "3221321222213222",
+        "3221322222213222",
+        "1111111111111111",
+        "3333333133333331",
+        "3222212132122221",
+        "3222222132222221",
+        "1111111111111111",
+        "3331333333313333",
+        "3221322221213222",
+        "3221322222213222",
+        "1111111111111111",
+    ])
+
     # ASCII Font: 0x40..0x7F = Sky HUD Drop-Shadow Font; 0xC0..0xFF = Solid Signboard Plaque Font!
     for ch, pat in FONT_5X7.items():
         put_tile(0x40 + (ord(ch) & 0x3F), _render_shadow_glyph(pat, bg_ch="."))
@@ -834,6 +959,11 @@ def build_chr_rom() -> bytes:
     put_tile(77, [".....11.","....131.","...131..","..1321..",".1321...","131.....","11......","........"], bank=1)
     put_tile(78, ["...11...","...33...",".1.33.1.","13333331",".1.33.1.","...33...","...11...","........"], bank=1)
     put_tile(79, ["........","........","...11...","..1331..","..1331..","...11...","........","........"], bank=1)
+    # Original Option C Pixel-Bot ?-Block Power-Ups (8x8 single-tile sprites -> 0 scanline overflow!)
+    # 80 (0x50): Power Core (Mushroom-style shield energy capsule, SP Pal 3 gold/orange)
+    put_tile(80, ["..1111..",".133331.","13233231","13333331",".112211.","..1331..","..1221..","...11..."], bank=1)
+    # 81 (0x51): 1-UP Core (1-Up-style extra-bot capsule, SP Pal 2 cyan/white)
+    put_tile(81, ["..1111..",".123321.","12322321","12333321",".112211.","..1331..","..1221..","...11..."], bank=1)
 
     return bytes(chr_rom)
 
@@ -874,6 +1004,13 @@ GAME_OVER_TMR  = 0x07C6  # 1 B: debounce / auto-restart countdown in GAME OVER
 NEXT_DIFF      = 0x07C7  # 1 B: snapshot of DIFF_LVL for currently playing stage
 NN_OVL         = 0x07C8  # 1 B: 0=Live Game (Nametable 0 $2000), 1=Live Neural Net Overview Overlay (Nametable 1 $2400)
 NN_PHASE       = 0x07C9  # 1 B: Live 6502 neural layer executing right now (1=FC0,2=FC1,3=D0,4=D1,5=D2,6=GRD,7=RDY)
+ITEM_TYPE      = 0x07CA  # 1 B: Active ?-block power-up (0=none, 1=Power Core shield, 2=1-UP Core)
+ITEM_X         = 0x07CB  # 1 B: Active power-up X
+ITEM_Y         = 0x07CC  # 1 B: Active power-up Y
+ITEM_VX        = 0x07CD  # 1 B: Active power-up VX (+1 / -1)
+PL_POWER       = 0x07CE  # 1 B: 0=normal, 1=Overcharge Shield (absorbs 1 hit + smashes Brick tiles!)
+HI_HI          = 0x07CF  # 1 B: Authentic 1985 in-ROM TOP SCORE high pair (00..99, preserved across Game Overs!)
+HI_LO          = 0x07D0  # 1 B: Authentic 1985 in-ROM TOP SCORE low pair (00..99, preserved across Game Overs!)
 
 ACT_ZP         = 0x40  # 32 B: hot Zero-Page activation cache ($40..$5F)!
 EDGE_BASE      = 0x70  # 32 B: edge_ids[0..31] (16 rows x 2 cols)
@@ -961,6 +1098,61 @@ def _emit_burst_into_a_zp(asm: Asm6502, t2_zps: list[int], t1_zps: list[int]) ->
     return False
 
 
+def _emit_fast_relu_shift(asm: Asm6502, sh: int, zl: str, cl: str, sl: str, is_subroutine: bool = False):
+    """
+    Emit exact 16-bit signed ReLU + arithmetic right-shift `sh` + clamp [0..31].
+    Entry: A = sum_hi (just added/loaded), ZP TMP0 = sum_lo.
+    Exit: A = uint5 result in [0..31] at label `sl` (or RTS if is_subroutine).
+    """
+    asm.op("BMI", "rel", zl)
+    if sh == 3:
+        asm.op("BNE", "rel", cl)
+        asm.op("LDA", "zp", TMP0)
+        asm.op("LSR", "acc"); asm.op("LSR", "acc"); asm.op("LSR", "acc")
+        if is_subroutine:
+            asm.op("RTS")
+        else:
+            asm.op("BPL", "rel", sl)
+    elif sh == 4:
+        asm.op("CMP", "imm", 2); asm.op("BCS", "rel", cl)
+        asm.op("TAX")
+        asm.op("LDA", "zp", TMP0)
+        asm.op("LSR", "acc"); asm.op("LSR", "acc"); asm.op("LSR", "acc"); asm.op("LSR", "acc")
+        asm.op("DEX"); asm.op("BMI", "rel", sl)
+        asm.op("ORA", "imm", 0x10)
+        if is_subroutine:
+            asm.op("RTS")
+        else:
+            asm.op("BPL", "rel", sl)
+    elif sh == 5:
+        asm.op("CMP", "imm", 4); asm.op("BCS", "rel", cl)
+        asm.op("STA", "zp", ACC_HI)
+        asm.op("LDA", "zp", TMP0)
+        asm.op("ASL", "acc"); asm.op("ROL", "zp", ACC_HI)
+        asm.op("ASL", "acc"); asm.op("ROL", "zp", ACC_HI)
+        asm.op("ASL", "acc"); asm.op("ROL", "zp", ACC_HI)
+        asm.op("LDA", "zp", ACC_HI)
+        if is_subroutine:
+            asm.op("RTS")
+        else:
+            asm.op("BPL", "rel", sl)
+    else:
+        asm.op("STA", "zp", ACC_HI); asm.op("LDA", "zp", TMP0)
+        for _ in range(sh):
+            asm.op("LSR", "zp", ACC_HI); asm.op("ROR", "acc")
+        asm.op("LDX", "zp", ACC_HI); asm.op("BNE", "rel", cl)
+        asm.op("CMP", "imm", 32); asm.op("BCC", "rel", sl)
+    asm.label(cl); asm.op("LDA", "imm", 31)
+    if is_subroutine:
+        asm.op("RTS")
+    else:
+        asm.op("BNE", "rel", sl)
+    asm.label(zl); asm.op("LDA", "imm", 0)
+    if is_subroutine:
+        asm.op("RTS")
+    asm.label(sl)
+
+
 def _emit_fc1_unrolled_bank(asm: Asm6502, w_fc1_nhwc: np.ndarray, b_fc1_nhwc: np.ndarray, sh_fc1: int, inline_fin_limit: int = 0):
     """
     H7/H10: 100% Unrolled 3-Cycle Zero-Page ADC FC1 (32 -> 128 NHWC -> BUF_B[$0480..$04FF]) for UNROM Bank 5!
@@ -972,15 +1164,8 @@ def _emit_fc1_unrolled_bank(asm: Asm6502, w_fc1_nhwc: np.ndarray, b_fc1_nhwc: np
         asm.label("FC1_FINISH_OC")
         asm.op("CLC"); asm.op("ADC", "aby", "B_FC1_U_LO"); asm.op("STA", "zp", TMP0)
         asm.op("LDA", "zp", ACC_HI); asm.op("ADC", "aby", "B_FC1_U_HI")
-        asm.op("BMI", "rel", "fc1f_zero")
-        asm.op("STA", "zp", ACC_HI); asm.op("LDA", "zp", TMP0)
-        for _ in range(sh_fc1):
-            asm.op("LSR", "zp", ACC_HI); asm.op("ROR", "acc")
-        asm.op("LDX", "zp", ACC_HI); asm.op("BNE", "rel", "fc1f_cap")
-        asm.op("CMP", "imm", 32); asm.op("BCC", "rel", "fc1f_st")
-        asm.label("fc1f_cap"); asm.op("LDA", "imm", 31)
-        asm.label("fc1f_st"); asm.op("STA", "aby", BUF_B); asm.op("RTS")
-        asm.label("fc1f_zero"); asm.op("LDA", "imm", 0); asm.op("STA", "aby", BUF_B); asm.op("RTS")
+        _emit_fast_relu_shift(asm, sh_fc1, "fc1f_zero", "fc1f_cap", "fc1f_st")
+        asm.op("STA", "aby", BUF_B); asm.op("RTS")
 
     asm.label("FC1_UNROLLED_FN")
     for oc in range(128):
@@ -1064,15 +1249,9 @@ def _emit_fc1_unrolled_bank(asm: Asm6502, w_fc1_nhwc: np.ndarray, b_fc1_nhwc: np
             bhi = (int(b_fc1_nhwc[oc]) >> 8) & 0xFF
             zl, cl, sl = f"fc1z_{oc}", f"fc1c_{oc}", f"fc1s_{oc}"
             asm.op("CLC"); asm.op("ADC", "imm", blo); asm.op("STA", "zp", TMP0)
-            asm.op("LDA", "zp", ACC_HI); asm.op("ADC", "imm", bhi); asm.op("BMI", "rel", zl)
-            asm.op("STA", "zp", ACC_HI); asm.op("LDA", "zp", TMP0)
-            for _ in range(sh_fc1):
-                asm.op("LSR", "zp", ACC_HI); asm.op("ROR", "acc")
-            asm.op("LDX", "zp", ACC_HI); asm.op("BNE", "rel", cl)
-            asm.op("CMP", "imm", 32); asm.op("BCC", "rel", sl)
-            asm.label(cl); asm.op("LDA", "imm", 31); asm.op("BNE", "rel", sl)
-            asm.label(zl); asm.op("LDA", "imm", 0)
-            asm.label(sl); asm.op("STA", "abs", BUF_B + oc)
+            asm.op("LDA", "zp", ACC_HI); asm.op("ADC", "imm", bhi)
+            _emit_fast_relu_shift(asm, sh_fc1, zl, cl, sl)
+            asm.op("STA", "abs", BUF_B + oc)
         else:
             asm.op("LDY", "imm", oc); asm.op("JSR", "abs", "FC1_FINISH_OC")
     asm.op("RTS")
@@ -1091,15 +1270,8 @@ def _emit_d1_fused_parity_bank(asm: Asm6502, w_d1: np.ndarray, b_d1: np.ndarray,
         asm.label("D1_FINISH_OC")
         asm.op("CLC"); asm.op("ADC", "aby", "B_D1_LO"); asm.op("STA", "zp", TMP0)
         asm.op("LDA", "zp", ACC_HI); asm.op("ADC", "aby", "B_D1_HI")
-        asm.op("BMI", "rel", "d1f_zero")
-        asm.op("STA", "zp", ACC_HI); asm.op("LDA", "zp", TMP0)
-        for _ in range(sh_d1):
-            asm.op("LSR", "zp", ACC_HI); asm.op("ROR", "acc")
-        asm.op("LDX", "zp", ACC_HI); asm.op("BNE", "rel", "d1f_cap")
-        asm.op("CMP", "imm", 32); asm.op("BCC", "rel", "d1f_st")
-        asm.label("d1f_cap"); asm.op("LDA", "imm", 31)
-        asm.label("d1f_st"); asm.op("STA", "iny", PTR2_L); asm.op("RTS")
-        asm.label("d1f_zero"); asm.op("LDA", "imm", 0); asm.op("STA", "iny", PTR2_L); asm.op("RTS")
+        _emit_fast_relu_shift(asm, sh_d1, "d1f_zero", "d1f_cap", "d1f_st")
+        asm.op("STA", "iny", PTR2_L); asm.op("RTS")
 
     for p in range(4):
         ky0, kx0 = p >> 1, p & 1
@@ -1192,15 +1364,9 @@ def _emit_d1_fused_parity_bank(asm: Asm6502, w_d1: np.ndarray, b_d1: np.ndarray,
                 bhi = (int(b_d1[oc]) >> 8) & 0xFF
                 zl, cl, sl = f"d1iz_{p}_{oc}", f"d1ic_{p}_{oc}", f"d1is_{p}_{oc}"
                 asm.op("CLC"); asm.op("ADC", "imm", blo); asm.op("STA", "zp", TMP0)
-                asm.op("LDA", "zp", ACC_HI); asm.op("ADC", "imm", bhi); asm.op("BMI", "rel", zl)
-                asm.op("STA", "zp", ACC_HI); asm.op("LDA", "zp", TMP0)
-                for _ in range(sh_d1):
-                    asm.op("LSR", "zp", ACC_HI); asm.op("ROR", "acc")
-                asm.op("LDX", "zp", ACC_HI); asm.op("BNE", "rel", cl)
-                asm.op("CMP", "imm", 32); asm.op("BCC", "rel", sl)
-                asm.label(cl); asm.op("LDA", "imm", 31); asm.op("BNE", "rel", sl)
-                asm.label(zl); asm.op("LDA", "imm", 0)
-                asm.label(sl); asm.op("LDY", "imm", oc); asm.op("STA", "iny", PTR2_L)
+                asm.op("LDA", "zp", ACC_HI); asm.op("ADC", "imm", bhi)
+                _emit_fast_relu_shift(asm, sh_d1, zl, cl, sl)
+                asm.op("LDY", "imm", oc); asm.op("STA", "iny", PTR2_L)
             else:
                 asm.op("LDY", "imm", oc); asm.op("JSR", "abs", "D1_FINISH_OC")
         asm.op("RTS")
@@ -1208,37 +1374,43 @@ def _emit_d1_fused_parity_bank(asm: Asm6502, w_d1: np.ndarray, b_d1: np.ndarray,
 
 def _emit_d2_fused_parity_bank(asm: Asm6502, w_d2: np.ndarray, b_d2: np.ndarray, inline_fin_count: int = 0):
     """
-    H2/H5/H9: Fused 4-Tap Parity D2 + Selective/Full Inlining of D2_FINISH_OC (34-75 cyc/B ROI!)
-    inline_fin_count in 0..40: first 4 inline all oc==0 calls, next 36 inline oc=1..9 calls!
+    H2/H5/H9/H11: Fused 4-Tap Parity D2 with Shiftless Quarter-Bias Argmax!
+    Since logit = 4*dot + b = 4*(dot + (b>>2)) + (b&3), comparing (dot + (b>>2)) directly
+    with exact (b&3) tiebreak in ZP TMP1 eliminates 100% of `ASL; ROL; ASL; ROL` (-29k cyc & -200 B)!
     """
+    b_q = [int(v) >> 2 for v in b_d2]
+    b_r = [int(v) & 3 for v in b_d2]
     inline_oc0 = inline_fin_count >= 4
     inline_ocn_limit = max(0, inline_fin_count - 4)  # 0..36
     need_shared_ocn = inline_ocn_limit < 36
     if (not inline_oc0) or need_shared_ocn:
-        asm.label("B_D2_LO"); asm.bytes([int(v) & 0xFF for v in b_d2])
-        asm.label("B_D2_HI_S"); asm.bytes([((int(v) >> 8) ^ 0x80) & 0xFF for v in b_d2])
+        asm.label("B_D2_LO"); asm.bytes([q & 0xFF for q in b_q])
+        asm.label("B_D2_HI_S"); asm.bytes([((q >> 8) ^ 0x80) & 0xFF for q in b_q])
+        asm.label("B_D2_R"); asm.bytes(b_r)
 
     if not inline_oc0:
         asm.label("D2_FINISH_OC0")
-        asm.op("ASL", "acc"); asm.op("ROL", "zp", ACC_HI)
-        asm.op("ASL", "acc"); asm.op("ROL", "zp", ACC_HI)
         asm.op("CLC"); asm.op("ADC", "abs", "B_D2_LO"); asm.op("STA", "zp", BEST_L)
         asm.op("LDA", "zp", ACC_HI); asm.op("ADC", "abs", "B_D2_HI_S"); asm.op("STA", "zp", BEST_H)
+        asm.op("LDA", "imm", b_r[0]); asm.op("STA", "zp", TMP1)
         asm.op("LDA", "imm", 0); asm.op("STA", "zp", BEST_ID)
         asm.op("RTS")
 
     if need_shared_ocn:
         asm.label("D2_FINISH_OC")
-        asm.op("ASL", "acc"); asm.op("ROL", "zp", ACC_HI)
-        asm.op("ASL", "acc"); asm.op("ROL", "zp", ACC_HI)
         asm.op("CLC"); asm.op("ADC", "abx", "B_D2_LO"); asm.op("TAY")
         asm.op("LDA", "zp", ACC_HI); asm.op("ADC", "abx", "B_D2_HI_S")
         asm.op("CMP", "zp", BEST_H); asm.op("BCC", "rel", "d2f_ret"); asm.op("BNE", "rel", "d2f_take")
-        asm.op("CPY", "zp", BEST_L); asm.op("BCC", "rel", "d2f_ret"); asm.op("BEQ", "rel", "d2f_ret")
+        asm.op("CPY", "zp", BEST_L); asm.op("BCC", "rel", "d2f_ret"); asm.op("BNE", "rel", "d2f_take")
+        asm.op("PHA"); asm.op("LDA", "abx", "B_D2_R"); asm.op("CMP", "zp", TMP1)
+        asm.op("BCC", "rel", "d2f_tie_no"); asm.op("BEQ", "rel", "d2f_tie_no")
+        asm.op("PLA"); asm.op("JMP", "abs", "d2f_take")
+        asm.label("d2f_tie_no"); asm.op("PLA"); asm.op("RTS")
         asm.label("d2f_take")
         asm.op("STA", "zp", BEST_H)
         asm.op("STY", "zp", BEST_L)
         asm.op("STX", "zp", BEST_ID)
+        asm.op("LDA", "abx", "B_D2_R"); asm.op("STA", "zp", TMP1)
         asm.label("d2f_ret")
         asm.op("RTS")
 
@@ -1331,29 +1503,34 @@ def _emit_d2_fused_parity_bank(asm: Asm6502, w_d2: np.ndarray, b_d2: np.ndarray,
                 asm.op("BCS", "rel", sk); asm.op("DEC", "zp", ACC_HI); asm.label(sk)
             if oc == 0:
                 if inline_oc0:
-                    b0_lo = int(b_d2[0]) & 0xFF
-                    b0_hi_s = ((int(b_d2[0]) >> 8) ^ 0x80) & 0xFF
-                    asm.op("ASL", "acc"); asm.op("ROL", "zp", ACC_HI)
-                    asm.op("ASL", "acc"); asm.op("ROL", "zp", ACC_HI)
-                    asm.op("CLC"); asm.op("ADC", "imm", b0_lo); asm.op("STA", "zp", BEST_L)
-                    asm.op("LDA", "zp", ACC_HI); asm.op("ADC", "imm", b0_hi_s); asm.op("STA", "zp", BEST_H)
+                    q0_lo = b_q[0] & 0xFF
+                    q0_hi_s = ((b_q[0] >> 8) ^ 0x80) & 0xFF
+                    asm.op("CLC"); asm.op("ADC", "imm", q0_lo); asm.op("STA", "zp", BEST_L)
+                    asm.op("LDA", "zp", ACC_HI); asm.op("ADC", "imm", q0_hi_s); asm.op("STA", "zp", BEST_H)
+                    asm.op("LDA", "imm", b_r[0]); asm.op("STA", "zp", TMP1)
                     asm.op("LDA", "imm", 0); asm.op("STA", "zp", BEST_ID)
                 else:
                     asm.op("JSR", "abs", "D2_FINISH_OC0")
             else:
                 if ocn_idx < inline_ocn_limit:
-                    blo = int(b_d2[oc]) & 0xFF
-                    bhi_s = ((int(b_d2[oc]) >> 8) ^ 0x80) & 0xFF
+                    qlo = b_q[oc] & 0xFF
+                    qhi_s = ((b_q[oc] >> 8) ^ 0x80) & 0xFF
+                    roc = b_r[oc]
                     tk, sk = f"d2it_{p}_{oc}", f"d2is_{p}_{oc}"
-                    asm.op("ASL", "acc"); asm.op("ROL", "zp", ACC_HI)
-                    asm.op("ASL", "acc"); asm.op("ROL", "zp", ACC_HI)
-                    asm.op("CLC"); asm.op("ADC", "imm", blo); asm.op("TAY")
-                    asm.op("LDA", "zp", ACC_HI); asm.op("ADC", "imm", bhi_s)
+                    asm.op("CLC"); asm.op("ADC", "imm", qlo); asm.op("TAY")
+                    asm.op("LDA", "zp", ACC_HI); asm.op("ADC", "imm", qhi_s)
                     asm.op("CMP", "zp", BEST_H); asm.op("BCC", "rel", sk); asm.op("BNE", "rel", tk)
-                    asm.op("CPY", "zp", BEST_L); asm.op("BCC", "rel", sk); asm.op("BEQ", "rel", sk)
+                    asm.op("CPY", "zp", BEST_L); asm.op("BCC", "rel", sk)
+                    if roc == 0:
+                        asm.op("BEQ", "rel", sk)
+                    else:
+                        asm.op("BNE", "rel", tk)
+                        asm.op("LDX", "imm", roc); asm.op("CPX", "zp", TMP1)
+                        asm.op("BCC", "rel", sk); asm.op("BEQ", "rel", sk)
                     asm.label(tk)
                     asm.op("STA", "zp", BEST_H); asm.op("STY", "zp", BEST_L)
                     asm.op("LDA", "imm", oc); asm.op("STA", "zp", BEST_ID)
+                    asm.op("LDA", "imm", roc); asm.op("STA", "zp", TMP1)
                     asm.label(sk)
                 else:
                     asm.op("LDX", "imm", oc); asm.op("JSR", "abs", "D2_FINISH_OC")
@@ -1476,7 +1653,7 @@ def _emit_common_engine(
 
     asm.op("LDA", "imm", 0x00); asm.op("TAX")
     asm.label("clr_zp"); asm.op("STA", "zpx", 0x00); asm.op("INX"); asm.op("BNE", "rel", "clr_zp")
-    asm.op("LDX", "imm", 0x4F)
+    asm.op("LDX", "imm", 0x50)
     asm.label("clr_gstate"); asm.op("STA", "abx", 0x0780); asm.op("DEX"); asm.op("BPL", "rel", "clr_gstate")
     asm.op("LDX", "imm", 0x00); asm.op("LDA", "imm", 0xFF)
     asm.label("clr_oam"); asm.op("STA", "abx", 0x0200); asm.op("INX"); asm.op("BNE", "rel", "clr_oam")
@@ -1794,9 +1971,10 @@ def _emit_common_engine(
     asm.label("go_wait"); asm.op("RTS")
     asm.label("go_restart")
     asm.op("JSR", "abs", "SFX_BLIP")
-    asm.op("LDA", "imm", 3); asm.op("STA", "zp", PL_LIVES); asm.op("STA", "abs", BOSS_CD)
+    asm.op("LDA", "imm", 3); asm.op("STA", "zp", PL_LIVES); asm.op("STA", "abs", BOSS_CD); asm.op("STA", "zp", DIFF_LVL)
     asm.op("LDA", "imm", 0); asm.op("STA", "abs", SC_HI); asm.op("STA", "abs", SC_LO)
     asm.op("STA", "zp", PL_COINS); asm.op("STA", "abs", STAGE_NUM); asm.op("STA", "abs", GAME_OVER)
+    asm.op("STA", "abs", ITEM_TYPE); asm.op("STA", "abs", PL_POWER)
     asm.op("LDA", "imm", 1); asm.op("STA", "zp", FLIP_REQ)
     asm.op("RTS")
 
@@ -2017,19 +2195,53 @@ def _emit_common_engine(
     asm.op("JMP", "abs", "after_phys")
 
     asm.label("not_pit_fall")
-    asm.op("LDA", "zp", PL_VY); asm.op("BPL", "rel", "chk_feet")
+    asm.op("LDA", "zp", PL_VY); asm.op("BMI", "rel", "chk_ceil_go"); asm.op("JMP", "abs", "chk_feet")
+    asm.label("chk_ceil_go")
     asm.op("LDA", "zp", PL_X); asm.op("CLC"); asm.op("ADC", "imm", 8); asm.op("TAX")
     asm.op("LDA", "zp", PL_Y); asm.op("CLC"); asm.op("ADC", "imm", 1); asm.op("TAY")
     asm.op("JSR", "abs", "GET_TILE_XY")
     asm.op("BEQ", "rel", "ceil_none"); asm.op("CMP", "imm", 9); asm.op("BNE", "rel", "ceil_hit")
     asm.label("ceil_none"); asm.op("JMP", "abs", "chk_coin_pk")
     asm.label("ceil_hit")
-    asm.op("CMP", "imm", 3); asm.op("BNE", "rel", "ceil_snap")
+    asm.op("CMP", "imm", 2); asm.op("BNE", "rel", "ceil_chk_q")
+    # Overcharged Shield (PL_POWER=1) lets Giovanni smash Brick 'S' tiles from below!
+    asm.op("LDA", "abs", PL_POWER); asm.op("BEQ", "rel", "ceil_snap_j")
+    asm.op("LDX", "zp", G_TMP2); asm.op("LDA", "imm", 0); asm.op("STA", "abx", LIVE_MAP)
+    asm.op("LDA", "zp", G_TMP0); asm.op("STA", "abs", PPU_Q_ROW)
+    asm.op("LDA", "zp", G_TMP1); asm.op("STA", "abs", PPU_Q_COL)
+    asm.op("LDA", "imm", 0);     asm.op("STA", "abs", PPU_Q_TILE)
+    asm.op("LDA", "imm", 1);     asm.op("STA", "abs", PPU_Q_CNT)
+    asm.op("JSR", "abs", "ADD_SCORE_ONLY")
+    asm.op("JSR", "abs", "SFX_STOMP")
+    asm.label("ceil_snap_j"); asm.op("JMP", "abs", "ceil_snap")
+    asm.label("ceil_chk_q")
+    asm.op("CMP", "imm", 3); asm.op("BEQ", "rel", "ceil_is_q"); asm.op("JMP", "abs", "ceil_snap")
+    asm.label("ceil_is_q")
     asm.op("LDX", "zp", G_TMP2); asm.op("LDA", "imm", 4); asm.op("STA", "abx", LIVE_MAP)
     asm.op("LDA", "zp", G_TMP0); asm.op("STA", "abs", PPU_Q_ROW)
     asm.op("LDA", "zp", G_TMP1); asm.op("STA", "abs", PPU_Q_COL)
     asm.op("LDA", "imm", 40);    asm.op("STA", "abs", PPU_Q_TILE)
     asm.op("LDA", "imm", 1);     asm.op("STA", "abs", PPU_Q_CNT)
+    # ?-Block Reward: Coin (default), Power Core Shield (Mushroom-style), or rare 1-UP Core (0 sprite overflow in Boss stages!)
+    asm.op("LDA", "abs", BOSS_HP); asm.op("ORA", "abs", ITEM_TYPE); asm.op("BNE", "rel", "q_coin")
+    asm.op("LDA", "zp", G_TMP1); asm.op("EOR", "abs", STAGE_NUM); asm.op("EOR", "zp", PL_COINS); asm.op("AND", "imm", 7)
+    asm.op("BNE", "rel", "q_chk_pwr")
+    asm.op("LDA", "imm", 2); asm.op("JMP", "abs", "q_sp_item")  # Rare 1-UP Core!
+    asm.label("q_chk_pwr")
+    asm.op("CMP", "imm", 3); asm.op("BCS", "rel", "q_coin")
+    asm.op("LDA", "abs", PL_POWER); asm.op("BNE", "rel", "q_coin")
+    asm.op("LDA", "imm", 1)  # Power Core (Mushroom-style shield!)
+    asm.label("q_sp_item")
+    asm.op("STA", "abs", ITEM_TYPE)
+    asm.op("LDA", "zp", G_TMP1); asm.op("ASL", "acc"); asm.op("ASL", "acc"); asm.op("ASL", "acc"); asm.op("ASL", "acc")
+    asm.op("CLC"); asm.op("ADC", "imm", 4); asm.op("STA", "abs", ITEM_X)
+    asm.op("LDA", "zp", G_TMP0); asm.op("ASL", "acc"); asm.op("ASL", "acc"); asm.op("ASL", "acc"); asm.op("ASL", "acc")
+    asm.op("CLC"); asm.op("ADC", "imm", 4); asm.op("STA", "abs", ITEM_Y)
+    asm.op("LDA", "imm", 1); asm.op("STA", "abs", ITEM_VX)
+    asm.op("JSR", "abs", "ADD_SCORE_ONLY")
+    asm.op("JSR", "abs", "SFX_COIN")
+    asm.op("JMP", "abs", "ceil_snap")
+    asm.label("q_coin")
     asm.op("LDA", "zp", G_TMP1); asm.op("ASL", "acc"); asm.op("ASL", "acc"); asm.op("ASL", "acc"); asm.op("ASL", "acc")
     asm.op("CLC"); asm.op("ADC", "imm", 4); asm.op("STA", "abs", POP_X)
     asm.op("LDA", "zp", G_TMP0); asm.op("ASL", "acc"); asm.op("ASL", "acc"); asm.op("ASL", "acc"); asm.op("ASL", "acc")
@@ -2077,10 +2289,49 @@ def _emit_common_engine(
     asm.op("JSR", "abs", "SFX_COIN")
 
     asm.label("after_phys")
+    asm.op("JSR", "abs", "UPDATE_ITEM")
     asm.op("JSR", "abs", "UPDATE_ENEMIES")
     asm.op("JSR", "abs", "UPDATE_BOSS_FX")
     asm.op("JSR", "abs", "BUILD_ALL_OAM")
     asm.op("RTS")
+
+    # UPDATE_ITEM: Compact sliding Power Core / 1-UP Core physics + pickup (~95 B PRG, 0 extra RAM!)
+    asm.label("UPDATE_ITEM")
+    asm.op("LDA", "abs", ITEM_TYPE); asm.op("BNE", "rel", "ui_act"); asm.op("RTS")
+    asm.label("ui_act")
+    asm.op("LDA", "zp", PL_FRAME); asm.op("AND", "imm", 1); asm.op("BNE", "rel", "ui_grav")
+    asm.op("LDA", "abs", ITEM_X); asm.op("CLC"); asm.op("ADC", "abs", ITEM_VX); asm.op("STA", "zp", G_TMP3)
+    asm.op("CMP", "imm", 8); asm.op("BCC", "rel", "ui_flip")
+    asm.op("CMP", "imm", 244); asm.op("BCS", "rel", "ui_flip")
+    asm.op("CLC"); asm.op("ADC", "imm", 4); asm.op("TAX")
+    asm.op("LDA", "abs", ITEM_Y); asm.op("CLC"); asm.op("ADC", "imm", 4); asm.op("TAY")
+    asm.op("JSR", "abs", "IS_SOLID_XY"); asm.op("BNE", "rel", "ui_flip")
+    asm.op("LDA", "zp", G_TMP3); asm.op("STA", "abs", ITEM_X); asm.op("JMP", "abs", "ui_grav")
+    asm.label("ui_flip")
+    asm.op("LDA", "abs", ITEM_VX); asm.op("EOR", "imm", 0xFF); asm.op("CLC"); asm.op("ADC", "imm", 1); asm.op("STA", "abs", ITEM_VX)
+    asm.label("ui_grav")
+    asm.op("LDA", "abs", ITEM_Y); asm.op("CMP", "imm", 224); asm.op("BCC", "rel", "ui_gchk")
+    asm.op("LDA", "imm", 0); asm.op("STA", "abs", ITEM_TYPE); asm.op("RTS")
+    asm.label("ui_gchk")
+    asm.op("CLC"); asm.op("ADC", "imm", 9); asm.op("TAY")
+    asm.op("LDA", "abs", ITEM_X); asm.op("CLC"); asm.op("ADC", "imm", 4); asm.op("TAX")
+    asm.op("JSR", "abs", "IS_SOLID_XY"); asm.op("BNE", "rel", "ui_pk")
+    asm.op("INC", "abs", ITEM_Y); asm.op("INC", "abs", ITEM_Y)
+    asm.label("ui_pk")
+    asm.op("LDA", "zp", PL_X); asm.op("SEC"); asm.op("SBC", "abs", ITEM_X)
+    asm.op("CLC"); asm.op("ADC", "imm", 12); asm.op("CMP", "imm", 21); asm.op("BCS", "rel", "ui_ret")
+    asm.op("LDA", "zp", PL_Y); asm.op("SEC"); asm.op("SBC", "abs", ITEM_Y)
+    asm.op("CLC"); asm.op("ADC", "imm", 12); asm.op("CMP", "imm", 21); asm.op("BCS", "rel", "ui_ret")
+    asm.op("LDA", "abs", ITEM_TYPE); asm.op("CMP", "imm", 2); asm.op("BEQ", "rel", "ui_1up")
+    asm.op("LDA", "imm", 1); asm.op("STA", "abs", PL_POWER); asm.op("JMP", "abs", "ui_done")
+    asm.label("ui_1up")
+    asm.op("LDA", "zp", PL_LIVES); asm.op("CMP", "imm", 9); asm.op("BCS", "rel", "ui_done")
+    asm.op("INC", "zp", PL_LIVES)
+    asm.label("ui_done")
+    asm.op("LDA", "imm", 0); asm.op("STA", "abs", ITEM_TYPE)
+    asm.op("LDA", "imm", 5); asm.op("JSR", "abs", "ADD_SCORE_ONLY")
+    asm.op("LDX", "imm", 24); asm.op("JMP", "abs", "PLAY_P1_SFX")
+    asm.label("ui_ret"); asm.op("RTS")
 
     # ── 2C. Compact 6502 Gameplay Subroutines (Pad, Tile, Smart AI Demo, Enemies, OAM, Audio, HUD) ──
     asm.label("READ_JOYPAD")
@@ -2125,6 +2376,13 @@ def _emit_common_engine(
     asm.op("INC", "abs", SC_HI); asm.op("JMP", "abs", "asc_st")
     asm.label("asc_sat"); asm.op("LDA", "imm", 99)
     asm.label("asc_st"); asm.op("STA", "abs", SC_LO)
+    # Update authentic 1985 in-ROM TOP SCORE (HI_HI:HI_LO) whenever SC > HI!
+    asm.op("LDA", "abs", SC_HI); asm.op("CMP", "abs", HI_HI); asm.op("BCC", "rel", "asc_hd"); asm.op("BNE", "rel", "asc_newhi")
+    asm.op("LDA", "abs", SC_LO); asm.op("CMP", "abs", HI_LO); asm.op("BCC", "rel", "asc_hd"); asm.op("BEQ", "rel", "asc_hd")
+    asm.label("asc_newhi")
+    asm.op("LDA", "abs", SC_HI); asm.op("STA", "abs", HI_HI)
+    asm.op("LDA", "abs", SC_LO); asm.op("STA", "abs", HI_LO)
+    asm.label("asc_hd")
     asm.op("LDA", "imm", 1); asm.op("STA", "abs", HUD_DIRTY)
     asm.op("RTS")
 
@@ -2558,7 +2816,12 @@ def _emit_common_engine(
     asm.op("LDA", "imm", 60); asm.op("STA", "zp", PL_INV)
     asm.op("LDA", "imm", (-3) & 0xFF); asm.op("STA", "zp", PL_VY)
     asm.op("LDA", "imm", 0); asm.op("STA", "zp", PL_GRND)
+    # Power Core Overcharge Shield absorbs 1 enemy/boss hit without losing a life!
+    asm.op("LDA", "abs", PL_POWER); asm.op("BEQ", "rel", "LOSE_ONE_LIFE")
+    asm.op("LDA", "imm", 0); asm.op("STA", "abs", PL_POWER)
+    asm.op("JMP", "abs", "SFX_HURT")
     asm.label("LOSE_ONE_LIFE")
+    asm.op("LDA", "imm", 0); asm.op("STA", "abs", PL_POWER)
     asm.op("LDA", "abs", GAME_OVER); asm.op("BNE", "rel", "ph_ret")
     asm.op("LDA", "zp", PL_LIVES); asm.op("BEQ", "rel", "ph_go")
     asm.op("DEC", "zp", PL_LIVES); asm.op("BNE", "rel", "ph_ok")
@@ -2762,8 +3025,13 @@ def _emit_common_engine(
     asm.op("LDA", "zp", PL_Y); asm.op("STA", "zp", G_TMP2)
     asm.op("LDA", "zp", PL_X); asm.op("STA", "zp", G_TMP3)
     asm.op("LDA", "imm", 0x00)
+    asm.op("LDX", "abs", PL_POWER); asm.op("BEQ", "rel", "oam_g_dir")
+    asm.op("LDX", "zp", PL_FRAME); asm.op("TXA"); asm.op("AND", "imm", 8); asm.op("BEQ", "rel", "oam_g_p0")
+    asm.op("LDA", "imm", 0x03); asm.op("BNE", "rel", "oam_g_dir")
+    asm.label("oam_g_p0"); asm.op("LDA", "imm", 0x00)
+    asm.label("oam_g_dir")
     asm.op("LDX", "zp", PL_DIR); asm.op("BEQ", "rel", "oam_g_at")
-    asm.op("LDA", "imm", 0x40)
+    asm.op("ORA", "imm", 0x40)
     asm.label("oam_g_at"); asm.op("STA", "zp", G_TMP1)
     asm.op("LDX", "imm", 0x00); asm.op("JSR", "abs", "WRITE_OAM_2X2")
     asm.op("LDA", "zp", PL_DIR); asm.op("BEQ", "rel", "oam_en0")
@@ -2825,6 +3093,20 @@ def _emit_common_engine(
     asm.label("oam_pop_w")
     asm.op("LDA", "imm", 40); asm.op("STA", "abs", 0x0231)
     asm.op("LDA", "imm", 41); asm.op("STA", "abs", 0x0235)
+
+    # --- Slot 14 ($0238..$023B): Active 8x8 ?-Block Power-Up (Power Core=80 / 1-UP Core=81, 0 scanline overflow!) ---
+    asm.label("oam_item")
+    asm.op("LDA", "abs", ITEM_TYPE); asm.op("BNE", "rel", "oam_it_vis")
+    asm.op("LDA", "imm", 0xFF); asm.op("STA", "abs", 0x0238); asm.op("JMP", "abs", "oam_boss")
+    asm.label("oam_it_vis")
+    asm.op("CMP", "imm", 2); asm.op("BEQ", "rel", "oam_it_1up")
+    asm.op("LDA", "imm", 80); asm.op("LDY", "imm", 3); asm.op("BNE", "rel", "oam_it_wr")
+    asm.label("oam_it_1up")
+    asm.op("LDA", "imm", 81); asm.op("LDY", "imm", 2)
+    asm.label("oam_it_wr")
+    asm.op("STA", "abs", 0x0239); asm.op("STY", "abs", 0x023A)
+    asm.op("LDA", "abs", ITEM_Y); asm.op("STA", "abs", 0x0238)
+    asm.op("LDA", "abs", ITEM_X); asm.op("STA", "abs", 0x023B)
 
     # --- Slots 15..20 ($023C..$0253): 24x16 Pre-Rendered Super-Enemy (Mecha-King Shroom / Storm-Wyvern) ---
     asm.label("oam_boss")
@@ -3052,9 +3334,7 @@ def _emit_common_engine(
     asm.op("LDA", "imm", 56); asm.op("LDX", "imm", 57); asm.op("LDY", "imm", 58); asm.op("JMP", "abs", "dgo_fill14")
     asm.label("dgo_n0"); asm.op("CMP", "imm", 7); asm.op("BNE", "rel", "dgo_n7")
     asm.op("LDA", "imm", 61); asm.op("LDX", "imm", 62); asm.op("LDY", "imm", 63); asm.op("JMP", "abs", "dgo_fill14")
-    asm.label("dgo_n7"); asm.op("CMP", "imm", 2); asm.op("BEQ", "rel", "dgo_spc")
-    asm.op("CMP", "imm", 5); asm.op("BNE", "rel", "dgo_n25")
-    asm.label("dgo_spc")
+    asm.label("dgo_n7"); asm.op("CMP", "imm", 2); asm.op("BNE", "rel", "dgo_n25")
     asm.op("LDA", "imm", 59); asm.op("LDX", "imm", 0xE0); asm.op("LDY", "imm", 60)
     asm.label("dgo_fill14")
     asm.op("STA", "abs", 0x2007); asm.op("LDA", "imm", 14); asm.op("STA", "zp", G_TMP0)
@@ -3066,15 +3346,22 @@ def _emit_common_engine(
     asm.op("LDX", "imm", 0); asm.op("LDY", "imm", 14); asm.op("JSR", "abs", "DGO_PUT"); asm.op("JMP", "abs", "dgo_end")
     asm.label("dgo_n1"); asm.op("CMP", "imm", 6); asm.op("BNE", "rel", "dgo_n6")
     asm.op("LDX", "imm", 14); asm.op("LDY", "imm", 14); asm.op("JSR", "abs", "DGO_PUT"); asm.op("JMP", "abs", "dgo_end")
-    asm.label("dgo_n6"); asm.op("CMP", "imm", 3); asm.op("BNE", "rel", "dgo_r4")
+    asm.label("dgo_n6"); asm.op("CMP", "imm", 3); asm.op("BNE", "rel", "dgo_chk4")
     # Row 3: " SCORE " + SC_HI + SC_LO + "00 "
     asm.op("LDX", "imm", 28); asm.op("LDY", "imm", 7); asm.op("JSR", "abs", "DGO_PUT")
     asm.op("LDA", "abs", SC_HI); asm.op("JSR", "abs", "WRITE_DEC2_PLQ")
     asm.op("LDA", "abs", SC_LO); asm.op("JSR", "abs", "WRITE_DEC2_PLQ")
     asm.op("LDA", "imm", 0xF0); asm.op("STA", "abs", 0x2007); asm.op("STA", "abs", 0x2007)
     asm.op("LDA", "imm", 0xE0); asm.op("STA", "abs", 0x2007); asm.op("JMP", "abs", "dgo_end")
-    asm.label("dgo_r4")
-    # Row 4: " STG:" + STAGE_NUM + " CN:" + PL_COINS + " "
+    asm.label("dgo_chk4"); asm.op("CMP", "imm", 4); asm.op("BNE", "rel", "dgo_r5")
+    # Row 4: " TOP   " + HI_HI + HI_LO + "00 " (Authentic 1985 In-ROM Top Score!)
+    asm.op("LDX", "imm", 44); asm.op("LDY", "imm", 7); asm.op("JSR", "abs", "DGO_PUT")
+    asm.op("LDA", "abs", HI_HI); asm.op("JSR", "abs", "WRITE_DEC2_PLQ")
+    asm.op("LDA", "abs", HI_LO); asm.op("JSR", "abs", "WRITE_DEC2_PLQ")
+    asm.op("LDA", "imm", 0xF0); asm.op("STA", "abs", 0x2007); asm.op("STA", "abs", 0x2007)
+    asm.op("LDA", "imm", 0xE0); asm.op("STA", "abs", 0x2007); asm.op("JMP", "abs", "dgo_end")
+    asm.label("dgo_r5")
+    # Row 5: " STG:" + STAGE_NUM + " CN:" + PL_COINS + " "
     asm.op("LDX", "imm", 35); asm.op("LDY", "imm", 5); asm.op("JSR", "abs", "DGO_PUT")
     asm.op("LDA", "abs", STAGE_NUM); asm.op("JSR", "abs", "WRITE_DEC2_PLQ")
     asm.op("LDX", "imm", 40); asm.op("LDY", "imm", 4); asm.op("JSR", "abs", "DGO_PUT")
@@ -3290,27 +3577,23 @@ def _emit_common_engine(
     asm.op("LDA", "zp", LFSR_H); asm.op("EOR", "imm", 0xB4); asm.op("STA", "zp", LFSR_H)
     asm.label("lfsr_nc"); asm.op("LDA", "zp", LFSR_L); asm.op("RTS")
 
-    # H8/H9: Trim RELU_SH ladder to ONLY the exact shift values called in this ROM!
+    # H8/H9/H11: Fast specialized RELU_SH per exact shift value called in this ROM (sh=3/4/5 avoid 16-bit ROR loops!)
     needed_sh = {sh_fc0, sh_d0} if is_unrom else {sh_fc0, sh_fc1, sh_d0}
-    max_sh = max(needed_sh)
-    asm.label(f"RELU_SH_{max_sh}")
-    asm.op("BIT", "zp", ACC_HI); asm.op("BMI", "rel", "rs_zero")
-    for s in range(max_sh, 0, -1):
-        if s < max_sh:
-            asm.label(f"rs_s{s}")
-        asm.op("LSR", "zp", ACC_HI); asm.op("ROR", "acc")
-    asm.label("rs_done")
-    asm.op("LDX", "zp", ACC_HI); asm.op("BNE", "rel", "rs_cap")
-    asm.op("CMP", "imm", 32); asm.op("BCS", "rel", "rs_cap")
-    asm.op("RTS")
-    asm.label("rs_cap");  asm.op("LDA", "imm", 31); asm.op("RTS")
-    asm.label("rs_zero"); asm.op("LDA", "imm", 0);  asm.op("RTS")
     for sh_i in sorted(needed_sh):
-        if sh_i == max_sh:
-            continue
-        tgt = "rs_done" if sh_i == 0 else f"rs_s{sh_i}"
         asm.label(f"RELU_SH_{sh_i}")
-        asm.op("BIT", "zp", ACC_HI); asm.op("BMI", "rel", "rs_zero"); asm.op("BPL", "rel", tgt)
+        if sh_i in (3, 4, 5):
+            asm.op("STA", "zp", TMP0); asm.op("LDA", "zp", ACC_HI)
+            _emit_fast_relu_shift(asm, sh_i, f"rs{sh_i}_z", f"rs{sh_i}_c", f"rs{sh_i}_s", is_subroutine=True)
+            asm.op("RTS")
+        else:
+            asm.op("BIT", "zp", ACC_HI); asm.op("BMI", "rel", f"rs{sh_i}_z")
+            for _ in range(sh_i):
+                asm.op("LSR", "zp", ACC_HI); asm.op("ROR", "acc")
+            asm.op("LDX", "zp", ACC_HI); asm.op("BNE", "rel", f"rs{sh_i}_c")
+            asm.op("CMP", "imm", 32); asm.op("BCS", "rel", f"rs{sh_i}_c")
+            asm.op("RTS")
+            asm.label(f"rs{sh_i}_c"); asm.op("LDA", "imm", 31); asm.op("RTS")
+            asm.label(f"rs{sh_i}_z"); asm.op("LDA", "imm", 0);  asm.op("RTS")
 
     if not is_unrom:
         # Compact 1-byte sparse dot loop (hot interior D0 taps) + 2-bit ternary dot loop (FC1 + 4 cold corner D0 taps)!
@@ -3332,23 +3615,35 @@ def _emit_common_engine(
         asm.op("BCC", "rel", "sd_ret"); asm.op("INC", "zp", PTR0_H)
         asm.label("sd_ret"); asm.op("RTS")
 
+        # Unrolled 4-pair 2-bit ternary dot with fast zero-byte skip (~95k-110k cycles saved on NROM!)
         asm.label("DOT_2BIT_32")
         asm.op("LDX", "imm", 0); asm.op("LDY", "imm", 0)
         asm.label("d2b_b_lp")
-        asm.op("LDA", "iny", PTR0_L); asm.op("STA", "zp", TMP1)
-        asm.op("LDA", "imm", 4); asm.op("STA", "zp", TMP0)
-        asm.label("d2b_p_lp")
-        asm.op("LDA", "zp", TMP1); asm.op("AND", "imm", 0x03); asm.op("BEQ", "rel", "d2b_p_nxt")
-        asm.op("CMP", "imm", 0x02); asm.op("BEQ", "rel", "d2b_p_sub")
-        asm.op("LDA", "zp", ACC_LO); asm.op("CLC"); asm.op("ADC", "zpx", ACT_ZP); asm.op("STA", "zp", ACC_LO)
-        asm.op("BCC", "rel", "d2b_p_nxt"); asm.op("INC", "zp", ACC_HI); asm.op("JMP", "abs", "d2b_p_nxt")
-        asm.label("d2b_p_sub")
-        asm.op("LDA", "zp", ACC_LO); asm.op("SEC"); asm.op("SBC", "zpx", ACT_ZP); asm.op("STA", "zp", ACC_LO)
-        asm.op("BCS", "rel", "d2b_p_nxt"); asm.op("DEC", "zp", ACC_HI)
-        asm.label("d2b_p_nxt")
-        asm.op("INX"); asm.op("LSR", "zp", TMP1); asm.op("LSR", "zp", TMP1)
-        asm.op("DEC", "zp", TMP0); asm.op("BNE", "rel", "d2b_p_lp")
-        asm.op("INY"); asm.op("CPY", "imm", 8); asm.op("BNE", "rel", "d2b_b_lp")
+        asm.op("LDA", "iny", PTR0_L); asm.op("BNE", "rel", "d2b_nz")
+        asm.op("JMP", "abs", "d2b_kdone")
+        asm.label("d2b_nz")
+        asm.op("STA", "zp", TMP1)
+        for k, mask, neg_v in ((0, 0x03, 0x02), (1, 0x0C, 0x08), (2, 0x30, 0x20), (3, 0xC0, 0x80)):
+            nxt = f"d2b_k{k+1}" if k < 3 else "d2b_kdone"
+            sub_l = f"d2b_s{k}"
+            if k > 0:
+                asm.label(f"d2b_k{k}")
+                asm.op("LDA", "zp", TMP1)
+            asm.op("AND", "imm", mask); asm.op("BEQ", "rel", nxt)
+            if k == 3:
+                asm.op("BMI", "rel", sub_l)
+            else:
+                asm.op("CMP", "imm", neg_v); asm.op("BEQ", "rel", sub_l)
+            asm.op("LDA", "zp", ACC_LO); asm.op("CLC"); asm.op("ADC", "zpx", ACT_ZP + k); asm.op("STA", "zp", ACC_LO)
+            asm.op("BCC", "rel", nxt); asm.op("INC", "zp", ACC_HI); asm.op("JMP", "abs", nxt)
+            asm.label(sub_l)
+            asm.op("LDA", "zp", ACC_LO); asm.op("SEC"); asm.op("SBC", "zpx", ACT_ZP + k); asm.op("STA", "zp", ACC_LO)
+            asm.op("BCS", "rel", nxt); asm.op("DEC", "zp", ACC_HI)
+        asm.label("d2b_kdone")
+        asm.op("INX"); asm.op("INX"); asm.op("INX"); asm.op("INX")
+        asm.op("INY"); asm.op("CPY", "imm", 8); asm.op("BEQ", "rel", "d2b_done")
+        asm.op("JMP", "abs", "d2b_b_lp")
+        asm.label("d2b_done")
         asm.op("LDA", "zp", PTR0_L); asm.op("CLC"); asm.op("ADC", "imm", 8); asm.op("STA", "zp", PTR0_L)
         asm.op("BCC", "rel", "d2b_ret"); asm.op("INC", "zp", PTR0_H)
         asm.label("d2b_ret"); asm.op("RTS")
@@ -3369,28 +3664,34 @@ def _emit_common_engine(
     asm.label("fc0_oc_loop")
     asm.op("LDA", "imm", 0x80); asm.op("STA", "zp", TMP2)  # Biased signed sum in [56..200], NEVER 0!
 
-    # Flat 2-bit W_FC0_Z_ALL (4 bytes/oc -> direct LDA aby, 4 cyc!)
-    asm.op("LDA", "zp", OC); asm.op("ASL", "acc"); asm.op("ASL", "acc"); asm.op("TAY")
-    asm.op("LDX", "imm", 0)
-    asm.label("fc0_z_loop")
-    asm.op("LDA", "aby", "W_FC0_Z_ALL"); asm.op("STA", "zp", TMP1)
-    for k, mask, neg_val in ((0, 0x03, 0x02), (1, 0x0C, 0x08), (2, 0x30, 0x20), (3, 0xC0, 0x80)):
-        nxt = f"fc0_z{k+1}" if k < 3 else "fc0_zn"
-        dec_l = f"fc0_z{k}_m"
-        if k > 0:
-            asm.label(f"fc0_z{k}")
-        asm.op("LDA", "zp", TMP1); asm.op("AND", "imm", mask); asm.op("BEQ", "rel", nxt)
-        if k == 3:
-            asm.op("BMI", "rel", dec_l)
-        else:
-            asm.op("CMP", "imm", neg_val); asm.op("BEQ", "rel", dec_l)
-        asm.op("LDA", "zp", TMP2); asm.op("CLC"); asm.op("ADC", "zpx", Z_BASE + k); asm.op("STA", "zp", TMP2)
-        asm.op("BNE", "rel", nxt)
-        asm.label(dec_l)
-        asm.op("LDA", "zp", TMP2); asm.op("SEC"); asm.op("SBC", "zpx", Z_BASE + k); asm.op("STA", "zp", TMP2)
-    asm.label("fc0_zn")
-    asm.op("TXA"); asm.op("CLC"); asm.op("ADC", "imm", 4); asm.op("TAX")
-    asm.op("INY"); asm.op("CPX", "imm", 16); asm.op("BNE", "rel", "fc0_z_loop")
+    if is_unrom:
+        asm.op("LDX", "zp", OC)
+        asm.op("LDA", "abx", "FC0_ZD_LO"); asm.op("STA", "zp", JMP_L)
+        asm.op("LDA", "abx", "FC0_ZD_HI"); asm.op("STA", "zp", JMP_H)
+        asm.op("JSR", "abs", "CALL_VEC")
+    else:
+        # Flat 2-bit W_FC0_Z_ALL (4 bytes/oc -> skip all-zero bytes fast!)
+        asm.op("LDA", "zp", OC); asm.op("ASL", "acc"); asm.op("ASL", "acc"); asm.op("TAY")
+        asm.op("LDX", "imm", 0)
+        asm.label("fc0_z_loop")
+        asm.op("LDA", "aby", "W_FC0_Z_ALL"); asm.op("BEQ", "rel", "fc0_zn"); asm.op("STA", "zp", TMP1)
+        for k, mask, neg_val in ((0, 0x03, 0x02), (1, 0x0C, 0x08), (2, 0x30, 0x20), (3, 0xC0, 0x80)):
+            nxt = f"fc0_z{k+1}" if k < 3 else "fc0_zn"
+            dec_l = f"fc0_z{k}_m"
+            if k > 0:
+                asm.label(f"fc0_z{k}")
+            asm.op("LDA", "zp", TMP1); asm.op("AND", "imm", mask); asm.op("BEQ", "rel", nxt)
+            if k == 3:
+                asm.op("BMI", "rel", dec_l)
+            else:
+                asm.op("CMP", "imm", neg_val); asm.op("BEQ", "rel", dec_l)
+            asm.op("LDA", "zp", TMP2); asm.op("CLC"); asm.op("ADC", "zpx", Z_BASE + k); asm.op("STA", "zp", TMP2)
+            asm.op("BNE", "rel", nxt)
+            asm.label(dec_l)
+            asm.op("LDA", "zp", TMP2); asm.op("SEC"); asm.op("SBC", "zpx", Z_BASE + k); asm.op("STA", "zp", TMP2)
+        asm.label("fc0_zn")
+        asm.op("TXA"); asm.op("CLC"); asm.op("ADC", "imm", 4); asm.op("TAX")
+        asm.op("INY"); asm.op("CPX", "imm", 16); asm.op("BNE", "rel", "fc0_z_loop")
 
     # Flat 2-bit W_FC0_E_ALL over 7 groups (PTR0 advances +70 per oc!)
     asm.op("LDX", "imm", 0)
@@ -3416,25 +3717,26 @@ def _emit_common_engine(
     asm.op("BCC", "rel", "fc0_ep_nc"); asm.op("INC", "zp", PTR0_H)
     asm.label("fc0_ep_nc")
 
-    # Flat 2-bit W_FC0_D_ALL (2 bytes/oc -> direct LDA aby, 4 cyc!)
-    asm.op("LDA", "zp", OC); asm.op("ASL", "acc"); asm.op("TAY")
-    asm.op("LDX", "imm", 0)
-    asm.label("fc0_d_loop")
-    asm.op("LDA", "aby", "W_FC0_D_ALL"); asm.op("STA", "zp", TMP1)
-    for k, mask, neg_val in ((0, 0x03, 0x02), (1, 0x0C, 0x08), (2, 0x30, 0x20), (3, 0xC0, 0x80)):
-        nxt = f"fc0_dn{k}"
-        dec_l = f"fc0_d{k}_m"
-        asm.op("CPX", "zp", DIFF_LVL); asm.op("BCS", "rel", "fc0_d_done")
-        asm.op("LDA", "zp", TMP1); asm.op("AND", "imm", mask); asm.op("BEQ", "rel", nxt)
-        if k == 3:
-            asm.op("BMI", "rel", dec_l)
-        else:
-            asm.op("CMP", "imm", neg_val); asm.op("BEQ", "rel", dec_l)
-        asm.op("INC", "zp", TMP2); asm.op("BNE", "rel", nxt)
-        asm.label(dec_l); asm.op("DEC", "zp", TMP2)
-        asm.label(nxt); asm.op("INX")
-    asm.op("INY"); asm.op("CPX", "imm", 8); asm.op("BNE", "rel", "fc0_d_loop")
-    asm.label("fc0_d_done")
+    if not is_unrom:
+        # Flat 2-bit W_FC0_D_ALL (2 bytes/oc -> direct LDA aby, 4 cyc!)
+        asm.op("LDA", "zp", OC); asm.op("ASL", "acc"); asm.op("TAY")
+        asm.op("LDX", "imm", 0)
+        asm.label("fc0_d_loop")
+        asm.op("LDA", "aby", "W_FC0_D_ALL"); asm.op("STA", "zp", TMP1)
+        for k, mask, neg_val in ((0, 0x03, 0x02), (1, 0x0C, 0x08), (2, 0x30, 0x20), (3, 0xC0, 0x80)):
+            nxt = f"fc0_dn{k}"
+            dec_l = f"fc0_d{k}_m"
+            asm.op("CPX", "zp", DIFF_LVL); asm.op("BCS", "rel", "fc0_d_done")
+            asm.op("LDA", "zp", TMP1); asm.op("AND", "imm", mask); asm.op("BEQ", "rel", nxt)
+            if k == 3:
+                asm.op("BMI", "rel", dec_l)
+            else:
+                asm.op("CMP", "imm", neg_val); asm.op("BEQ", "rel", dec_l)
+            asm.op("INC", "zp", TMP2); asm.op("BNE", "rel", nxt)
+            asm.label(dec_l); asm.op("DEC", "zp", TMP2)
+            asm.label(nxt); asm.op("INX")
+        asm.op("INY"); asm.op("CPX", "imm", 8); asm.op("BNE", "rel", "fc0_d_loop")
+        asm.label("fc0_d_done")
 
     # Convert biased TMP2 -> exact signed 8-bit delta, add to 16-bit B_FC0[OC], pass ACC_LO in A!
     asm.op("LDX", "zp", OC)
@@ -3547,9 +3849,14 @@ def _emit_common_engine(
     asm.label("d0_taps_done")
     asm.op("LDY", "imm", 0)
     asm.label("d0_wr")
-    asm.op("LDA", "aby", TMP_ACC_HI); asm.op("STA", "zp", ACC_HI)
-    asm.op("LDA", "aby", TMP_ACC_LO)
-    asm.op("JSR", "abs", f"RELU_SH_{sh_d0}")
+    if is_unrom and sh_d0 in (3, 4, 5):
+        asm.op("LDA", "aby", TMP_ACC_LO); asm.op("STA", "zp", TMP0)
+        asm.op("LDA", "aby", TMP_ACC_HI)
+        _emit_fast_relu_shift(asm, sh_d0, "d0w_z", "d0w_c", "d0w_s")
+    else:
+        asm.op("LDA", "aby", TMP_ACC_HI); asm.op("STA", "zp", ACC_HI)
+        asm.op("LDA", "aby", TMP_ACC_LO)
+        asm.op("JSR", "abs", f"RELU_SH_{sh_d0}")
     asm.op("STA", "iny", PTR2_L); asm.op("INY"); asm.op("CPY", "imm", 24); asm.op("BNE", "rel", "d0_wr")
     asm.op("LDA", "zp", PTR2_L); asm.op("CLC"); asm.op("ADC", "imm", 24); asm.op("STA", "zp", PTR2_L)
     asm.op("BCC", "rel", "d0_p2nc"); asm.op("INC", "zp", PTR2_H)
@@ -4025,6 +4332,7 @@ def _emit_common_engine(
     asm.op("RTS")
 
     asm.label("UPLOAD_TO_PPU")
+    asm.op("LDA", "imm", 0); asm.op("STA", "abs", ITEM_TYPE)
     # Wait for clean VBlank via NMI_CNT BEFORE disabling rendering ($2001 = $00) -> 0 mid-frame $2007 writes!
     asm.op("JSR", "abs", "WAIT_NMI")
     asm.op("LDA", "imm", 0x00); asm.op("STA", "abs", 0x2001)
@@ -4064,18 +4372,31 @@ def _emit_common_engine(
     asm.op("LDX", "imm", 0)
     asm.label("ppu_top")
     asm.op("TXA"); asm.op("CLC"); asm.op("ADC", "zp", TMP0); asm.op("TAY")
-    asm.op("LDA", "aby", LIVE_MAP); asm.op("ASL", "acc"); asm.op("ASL", "acc"); asm.op("STA", "abs", 0x2007)
+    asm.op("LDA", "aby", LIVE_MAP); asm.op("JSR", "abs", "PPU_TILE_BASE"); asm.op("STA", "abs", 0x2007)
     asm.op("CLC"); asm.op("ADC", "imm", 1); asm.op("STA", "abs", 0x2007)
     asm.op("INX"); asm.op("CPX", "imm", 16); asm.op("BNE", "rel", "ppu_top")
     asm.op("LDX", "imm", 0)
     asm.label("ppu_bot")
     asm.op("TXA"); asm.op("CLC"); asm.op("ADC", "zp", TMP0); asm.op("TAY")
-    asm.op("LDA", "aby", LIVE_MAP); asm.op("ASL", "acc"); asm.op("ASL", "acc")
+    asm.op("LDA", "aby", LIVE_MAP); asm.op("JSR", "abs", "PPU_TILE_BASE")
     asm.op("CLC"); asm.op("ADC", "imm", 2); asm.op("STA", "abs", 0x2007)
     asm.op("CLC"); asm.op("ADC", "imm", 1); asm.op("STA", "abs", 0x2007)
     asm.op("INX"); asm.op("CPX", "imm", 16); asm.op("BNE", "rel", "ppu_bot")
     asm.op("INC", "zp", OY); asm.op("LDA", "zp", OY); asm.op("CMP", "imm", 14)
     asm.op("BEQ", "rel", "ppu_rd"); asm.op("JMP", "abs", "ppu_row")
+    asm.label("PPU_TILE_BASE")
+    # Deterministic visual ground/brick skin variety (ZERO LIVE_MAP mutation, ZERO neural cost!)
+    asm.op("CMP", "imm", 1); asm.op("BEQ", "rel", "ptb_gnd")
+    asm.op("CMP", "imm", 2); asm.op("BEQ", "rel", "ptb_brk")
+    asm.op("ASL", "acc"); asm.op("ASL", "acc"); asm.op("RTS")
+    asm.label("ptb_gnd")
+    asm.op("TXA"); asm.op("EOR", "zp", OY); asm.op("EOR", "abx", LIVE_Z); asm.op("AND", "imm", 3); asm.op("BNE", "rel", "ptb_g0")
+    asm.op("LDA", "imm", 0xA4); asm.op("RTS")
+    asm.label("ptb_g0"); asm.op("LDA", "imm", 4); asm.op("RTS")
+    asm.label("ptb_brk")
+    asm.op("TXA"); asm.op("EOR", "zp", OY); asm.op("EOR", "abx", LIVE_Z); asm.op("AND", "imm", 3); asm.op("BNE", "rel", "ptb_b0")
+    asm.op("LDA", "imm", 0xA8); asm.op("RTS")
+    asm.label("ptb_b0"); asm.op("LDA", "imm", 8); asm.op("RTS")
     asm.label("ppu_rd")
 
     # 64-byte PPU Attribute Table (Sky=Pal 3 for white clouds, Ground/Bricks=Pal 0, ?/Coins=Pal 1, Pipes=Pal 2!)
@@ -4113,25 +4434,36 @@ def _emit_common_engine(
     asm.op("RTS")
     asm.label("adn")
 
-    # ── Decorate Sky with 2 Fluffy 1985 White Clouds + Green Horizon Bush (ZERO LIVE_MAP/BUF_A mutation!) ──
-    asm.op("LDA", "abs", STAGE_NUM); asm.op("AND", "imm", 3); asm.op("ASL", "acc"); asm.op("TAX")
+    # ── Decorate Sky with Varied 1985 Clouds (3 shapes) + Varied Horizon Props (Bush/Hill/Fence, 0 LIVE_MAP mutation!) ──
+    asm.op("LDA", "abs", STAGE_NUM); asm.op("EOR", "abs", LIVE_Z); asm.op("AND", "imm", 3); asm.op("ASL", "acc"); asm.op("TAX")
     asm.op("LDA", "abx", LIVE_MAP + 16); asm.op("BNE", "rel", "cld_b")
     asm.op("LDA", "abx", LIVE_MAP + 17); asm.op("BNE", "rel", "cld_b")
     asm.op("TXA"); asm.op("ASL", "acc"); asm.op("ORA", "imm", 0x80); asm.op("STA", "zp", TMP2)
     asm.op("LDA", "imm", 0x20); asm.op("STA", "zp", TMP1)
-    asm.op("LDY", "imm", 44); asm.op("JSR", "abs", "DRAW_PROP_3X2")
+    asm.op("LDA", "abs", STAGE_NUM); asm.op("AND", "imm", 1); asm.op("BEQ", "rel", "ca_t0")
+    asm.op("LDY", "imm", 0x92); asm.op("BNE", "rel", "ca_dr")
+    asm.label("ca_t0"); asm.op("LDY", "imm", 44)
+    asm.label("ca_dr"); asm.op("JSR", "abs", "DRAW_PROP_3X2")
 
     asm.label("cld_b")
-    asm.op("LDA", "abs", STAGE_NUM); asm.op("CLC"); asm.op("ADC", "imm", 2); asm.op("AND", "imm", 3)
+    asm.op("LDA", "abs", STAGE_NUM); asm.op("EOR", "abs", LIVE_Z + 1); asm.op("CLC"); asm.op("ADC", "imm", 2); asm.op("AND", "imm", 3)
     asm.op("ASL", "acc"); asm.op("ORA", "imm", 8); asm.op("TAX")
     asm.op("LDA", "abx", LIVE_MAP + 32); asm.op("BNE", "rel", "bush_a")
     asm.op("LDA", "abx", LIVE_MAP + 33); asm.op("BNE", "rel", "bush_a")
     asm.op("TXA"); asm.op("ASL", "acc"); asm.op("ORA", "imm", 0xC0); asm.op("STA", "zp", TMP2)
     asm.op("LDA", "imm", 0x20); asm.op("STA", "zp", TMP1)
-    asm.op("LDY", "imm", 44); asm.op("JSR", "abs", "DRAW_PROP_3X2")
+    asm.op("LDA", "abs", LIVE_Z + 2); asm.op("AND", "imm", 1); asm.op("BEQ", "rel", "cb_sm")
+    asm.op("LDY", "imm", 0x92); asm.op("JSR", "abs", "DRAW_PROP_3X2"); asm.op("JMP", "abs", "bush_a")
+    asm.label("cb_sm")
+    # Small 2x2 single-puff cloud (0x8E..0x91)
+    asm.op("BIT", "abs", 0x2002)
+    asm.op("LDA", "zp", TMP1); asm.op("STA", "abs", 0x2006); asm.op("LDA", "zp", TMP2); asm.op("STA", "abs", 0x2006)
+    asm.op("LDA", "imm", 0x8E); asm.op("STA", "abs", 0x2007); asm.op("LDA", "imm", 0x8F); asm.op("STA", "abs", 0x2007)
+    asm.op("LDA", "zp", TMP1); asm.op("STA", "abs", 0x2006); asm.op("LDA", "zp", TMP2); asm.op("ORA", "imm", 0x20); asm.op("STA", "abs", 0x2006)
+    asm.op("LDA", "imm", 0x90); asm.op("STA", "abs", 0x2007); asm.op("LDA", "imm", 0x91); asm.op("STA", "abs", 0x2007)
 
     asm.label("bush_a")
-    asm.op("LDA", "abs", STAGE_NUM); asm.op("AND", "imm", 3); asm.op("ASL", "acc"); asm.op("CLC"); asm.op("ADC", "imm", 4); asm.op("TAX")
+    asm.op("LDA", "abs", STAGE_NUM); asm.op("EOR", "abs", LIVE_Z + 3); asm.op("AND", "imm", 3); asm.op("ASL", "acc"); asm.op("CLC"); asm.op("ADC", "imm", 4); asm.op("TAX")
     asm.op("LDA", "abx", LIVE_MAP + 176); asm.op("BNE", "rel", "props_done")
     asm.op("LDA", "abx", LIVE_MAP + 177); asm.op("BNE", "rel", "props_done")
     asm.op("LDA", "abx", LIVE_MAP + 192); asm.op("CMP", "imm", 1); asm.op("BNE", "rel", "props_done")
@@ -4139,25 +4471,18 @@ def _emit_common_engine(
     asm.op("TXA"); asm.op("PHA")
     asm.op("ASL", "acc"); asm.op("STA", "zp", TMP2)
     asm.op("LDA", "imm", 0x23); asm.op("STA", "zp", TMP1)
-    asm.op("LDY", "imm", 50); asm.op("JSR", "abs", "DRAW_PROP_3X2")
+    asm.op("LDA", "abs", STAGE_NUM); asm.op("CLC"); asm.op("ADC", "abs", LIVE_Z + 4); asm.op("AND", "imm", 3)
+    asm.op("BEQ", "rel", "pr_bsh"); asm.op("CMP", "imm", 1); asm.op("BEQ", "rel", "pr_hil")
+    asm.op("LDY", "imm", 0x9E); asm.op("BNE", "rel", "pr_drw")  # Horizon Fence
+    asm.label("pr_hil"); asm.op("LDY", "imm", 0x98); asm.op("BNE", "rel", "pr_drw")  # Grassy Hill
+    asm.label("pr_bsh"); asm.op("LDY", "imm", 50)  # Classic Bush
+    asm.label("pr_drw"); asm.op("JSR", "abs", "DRAW_PROP_3X2")
     # Set attribute byte $23F0 + (col>>1) = $0A (top=Pal 2 Green Bush, bot=Pal 0 Ground!)
     asm.op("PLA"); asm.op("LSR", "acc"); asm.op("ORA", "imm", 0xF0); asm.op("TAX")
     asm.op("BIT", "abs", 0x2002)
     asm.op("LDA", "imm", 0x23); asm.op("STA", "abs", 0x2006)
     asm.op("STX", "abs", 0x2006)
     asm.op("LDA", "imm", 0x0A); asm.op("STA", "abs", 0x2007)
-    asm.op("JMP", "abs", "props_done")
-
-    # Helper: DRAW_PROP_3X2 (TMP1=PPU HI, TMP2=PPU LO, Y=base tile -> writes Y,Y+1,Y+2 top & Y+3,Y+4,Y+5 bot!)
-    asm.label("DRAW_PROP_3X2")
-    asm.op("BIT", "abs", 0x2002)
-    asm.op("LDA", "zp", TMP1); asm.op("STA", "abs", 0x2006)
-    asm.op("LDA", "zp", TMP2); asm.op("STA", "abs", 0x2006)
-    for _ in range(3): asm.op("STY", "abs", 0x2007); asm.op("INY")
-    asm.op("LDA", "zp", TMP1); asm.op("STA", "abs", 0x2006)
-    asm.op("LDA", "zp", TMP2); asm.op("ORA", "imm", 0x20); asm.op("STA", "abs", 0x2006)
-    for _ in range(3): asm.op("STY", "abs", 0x2007); asm.op("INY")
-    asm.op("RTS")
 
     asm.label("props_done")
     # Patch live SCORE / STAGE / MODE / COINS / LIVES onto HUD, keep OAM synced with NN_OVL, DMA OAM, and re-enable PPU!
@@ -4173,6 +4498,17 @@ def _emit_common_engine(
     asm.op("LDA", "imm", 0x00); asm.op("STA", "abs", 0x2005); asm.op("STA", "abs", 0x2005)
     asm.op("LDA", "abs", NN_OVL); asm.op("ORA", "imm", 0x88); asm.op("STA", "abs", 0x2000)  # Preserve active Nametable ($88/$89)!
     asm.op("LDA", "imm", 0x1E); asm.op("STA", "abs", 0x2001)
+    asm.op("RTS")
+
+    # Helper: DRAW_PROP_3X2 (TMP1=PPU HI, TMP2=PPU LO, Y=base tile -> writes Y,Y+1,Y+2 top & Y+3,Y+4,Y+5 bot!)
+    asm.label("DRAW_PROP_3X2")
+    asm.op("BIT", "abs", 0x2002)
+    asm.op("LDA", "zp", TMP1); asm.op("STA", "abs", 0x2006)
+    asm.op("LDA", "zp", TMP2); asm.op("STA", "abs", 0x2006)
+    for _ in range(3): asm.op("STY", "abs", 0x2007); asm.op("INY")
+    asm.op("LDA", "zp", TMP1); asm.op("STA", "abs", 0x2006)
+    asm.op("LDA", "zp", TMP2); asm.op("ORA", "imm", 0x20); asm.op("STA", "abs", 0x2006)
+    for _ in range(3): asm.op("STY", "abs", 0x2007); asm.op("INY")
     asm.op("RTS")
 
     # ── 11. Fixed Tables (Palettes, Title Screen, Audio, Biases, Plans, Bank LUT) ──
@@ -4307,6 +4643,7 @@ def _emit_common_engine(
     t_put(9, 4, [59] + _encode_text(sub_spec, plaque=True) + [60])
     t_put(11, 4, [61]); t_rle(11, 5, 22, 62); t_put(11, 27, [63])
     # Interactive 1P PLAY / AI AUTO-DEMO Menu + In-Game START Overlay Hint
+    t_put(14, 11, _encode_text("TOP 000000"))
     t_put(16, 10, _encode_text("1P PLAY"))
     t_put(18, 10, _encode_text("AI AUTO-DEMO"))
     t_put(20, 4, _encode_text("SELECT:MODE   START:PLAY"))
@@ -4328,6 +4665,7 @@ def _emit_common_engine(
         + _encode_text(" SCORE ", plaque=True)         # 28..34
         + _encode_text(" STG:", plaque=True)           # 35..39
         + _encode_text(" CN:", plaque=True)            # 40..43
+        + _encode_text(" TOP   ", plaque=True)         # 44..50
     )
 
     # ── Pause / 6502 Neural Network Schematic Static Tables (Nametable 1 $2400..$27FF on Jet-Black $0F CRT!) ──
@@ -4392,7 +4730,7 @@ def _emit_common_engine(
     n_put(19, 2, [0x83]); n_put(19, 4, _encode_text("STG :")); n_put(19, 13, _encode_text("DIFF:")); n_put(19, 21, _encode_text("MODE:")); n_put(19, 29, [0x8D])
     n_put(20, 2, [0x83]); n_put(20, 4, _encode_text("BOSS:")); n_put(20, 17, _encode_text("FX:")); n_put(20, 29, [0x8D])
     n_put(21, 2, [0x83]); n_put(21, 4, _encode_text("SEED:")); n_put(21, 29, [0x8D])
-    n_put(22, 2, [0x83]); n_put(22, 4, _encode_text("RAM : 1963/2048B 1.79MHZ")); n_put(22, 29, [0x8D])
+    n_put(22, 2, [0x83]); n_put(22, 4, _encode_text("RAM : 1970/2048B 1.79MHZ")); n_put(22, 29, [0x8D])
     n_put(23, 2, [0x84]); n_rle(23, 3, 26, 0x81); n_put(23, 29, [0x85])
 
     # Crisp White Controls Footer (rows 25..26, Pal 3 White!)
@@ -4455,14 +4793,38 @@ def _pack_2bit_ternary(vec) -> bytearray:
     return pk
 
 
-def _emit_fc0_fc1_tables(asm: Asm6502, w_fc0, w_fc1_nhwc, emit_fc1_stream: bool = True):
-    # H10: Flat contiguous fixed-stride arrays (ZERO pointer tables = -192 B ROM & faster FC0!)
-    asm.label("W_FC0_Z_ALL")
-    for o in range(32):
-        asm.bytes(_pack_2bit_ternary(w_fc0[o, :16]))
-    asm.label("W_FC0_D_ALL")
-    for o in range(32):
-        asm.bytes(_pack_2bit_ternary(w_fc0[o, 336:344]))
+def _emit_fc0_fc1_tables(asm: Asm6502, w_fc0, w_fc1_nhwc, emit_fc1_stream: bool = True, unroll_zd: bool = False):
+    # H10/H11: Flat contiguous fixed-stride arrays (or unrolled Z+D functions on UNROM Bank 0!)
+    if unroll_zd:
+        zd_lbls = []
+        for o in range(32):
+            lbl = f"FC0_ZD_{o:02d}"
+            zd_lbls.append(lbl)
+            asm.label(lbl)
+            asm.op("LDA", "imm", 0x80)
+            for i in range(16):
+                v = int(w_fc0[o, i])
+                if v == 1:
+                    asm.op("CLC"); asm.op("ADC", "zp", Z_BASE + i)
+                elif v == -1:
+                    asm.op("SEC"); asm.op("SBC", "zp", Z_BASE + i)
+            asm.op("STA", "zp", TMP2)
+            d_nz = [(i, int(w_fc0[o, 336 + i])) for i in range(8) if int(w_fc0[o, 336 + i]) != 0]
+            if d_nz:
+                asm.op("LDA", "zp", DIFF_LVL)
+                for idx_k, (i, v) in enumerate(d_nz):
+                    asm.op("CMP", "imm", i + 1); asm.op("BCC", "rel", f"fzd_r_{o}")
+                    asm.op("INC" if v == 1 else "DEC", "zp", TMP2)
+                asm.label(f"fzd_r_{o}")
+            asm.op("RTS")
+        _emit_ptr_table(asm, "FC0_ZD", zd_lbls)
+    else:
+        asm.label("W_FC0_Z_ALL")
+        for o in range(32):
+            asm.bytes(_pack_2bit_ternary(w_fc0[o, :16]))
+        asm.label("W_FC0_D_ALL")
+        for o in range(32):
+            asm.bytes(_pack_2bit_ternary(w_fc0[o, 336:344]))
     asm.label("W_FC0_E_ALL")
     for o in range(32):
         ew = w_fc0[o, 16:336].reshape(10, 32)
@@ -4657,9 +5019,9 @@ def build_unrom128k(npz_path: Path, out_nes: Path) -> dict:
 
     banks_raw: list[bytes] = [b""] * 8
 
-    # Bank 0 ($8000-$BFFF): FC0 tables + Fused 4-Tap Parity D2 (100% Inlined D2_FINISH 40/40!)
+    # Bank 0 ($8000-$BFFF): Unrolled FC0 Z+D + FC0 E tables + Fused 4-Tap Parity D2 (100% Inlined D2_FINISH 40/40!)
     b0 = Asm6502(origin=0x8000)
-    _emit_fc0_fc1_tables(b0, w_fc0, w_fc1_nhwc, emit_fc1_stream=False)
+    _emit_fc0_fc1_tables(b0, w_fc0, w_fc1_nhwc, emit_fc1_stream=False, unroll_zd=True)
     _emit_d2_fused_parity_bank(b0, w_d2, b_d2, inline_fin_count=40)
     b0_raw = b0.resolve()
     if len(b0_raw) > 16384:
@@ -4724,7 +5086,7 @@ def build_unrom128k(npz_path: Path, out_nes: Path) -> dict:
 
     # Fixed Bank 7 ($C000-$FFFF): Complete Engine + Guardrail + Playable Giovanni + APU SFX!
     ext_labels = {}
-    for k in ("W_FC0_Z_ALL", "W_FC0_D_ALL", "W_FC0_E_ALL"):
+    for k in ("FC0_ZD_LO", "FC0_ZD_HI", "W_FC0_E_ALL"):
         ext_labels[k] = b0.labels[k]
     for p in range(4):
         ext_labels[f"D2_PAR_{p}"] = b0.labels[f"D2_PAR_{p}"]

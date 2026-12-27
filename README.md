@@ -5,7 +5,7 @@
 <h1 align="center">Endless Super Giovanni (GES-85)</h1>
 
 <p align="center">
-  Runs a live neural level generator inside a stock 1985 40 KiB NES 6502 cartridge (0 multiplies, 0.83 s raw / 0.89 s live BG in Mesen 2) — plus the 98.4 KiB Micro-WASM browser prototype built along the way.
+  Runs a live neural level generator inside a stock 1985 40 KiB NES 6502 cartridge (0 multiplies, 0.735 s raw / 0.786 s live BG in Mesen 2) — plus the 101.3 KiB Micro-WASM browser prototype built along the way.
 </p>
 
 <p align="center">
@@ -13,7 +13,7 @@
   <a href="https://github.com/mars-llm/super-giovanni-llm/actions/workflows/ci.yml"><img src="https://github.com/mars-llm/super-giovanni-llm/actions/workflows/ci.yml/badge.svg" alt="Verify CI" /></a>
   <a href="https://github.com/mars-llm/super-giovanni-llm/actions/workflows/deploy-pages.yml"><img src="https://github.com/mars-llm/super-giovanni-llm/actions/workflows/deploy-pages.yml/badge.svg" alt="Deploy Pages" /></a>
   <img src="https://img.shields.io/badge/Runtime%20Deps-0-2ea44f.svg" alt="Zero Runtime Dependencies" />
-  <img src="https://img.shields.io/badge/WASM%20Model-98.4%20KiB-ff7300.svg" alt="98.4 KiB Micro-WASM" />
+  <img src="https://img.shields.io/badge/WASM%20Model-101.3%20KiB-ff7300.svg" alt="101.3 KiB Micro-WASM" />
 </p>
 
 ---
@@ -24,15 +24,15 @@
 
 Endless Super Giovanni runs compact 10-class convolutional tile decoders (not an LLM, despite the repository name) across three subsystems:
 
-1. **Primary Target — Stock 1985 NES Cartridge (`nes/`):** Playable `40 KiB` 1985 `NROM-256` ROM targeting unmodified `1.789773 MHz` MOS 6502 hardware (`34,126` decoder params / `12,339` active ternary & 5-level weights with weight-tied `2×2` metatile pipe templates; `D1`+`D2` compiled into unrolled 3-cycle `ADC`/`SBC` opcodes covering `76.9%` of runtime ops, `FC0`/`FC1`/`D0` as compact zero-multiply tables; `32,149 / 32,762 B` PRG (`613 B` free), `1,963 / 2,048 B` stock RAM, `0.832 s` mean raw compute / `0.887 s` live background forging in Mesen 2, `START`-timing-seeded LFSR; `99.06%` untouched neural tiles, `41.5%` zero-edit raw screens, `51.4%` raw paired pipes, `90.1%` raw `2×2` corpus match vs. `0.0%` / `79.4%` noise, `99.5%` NES-physics reachability, `0/400` memorized windows; verified in headless dot-accurate Mesen 2 with `224/224` Stage 1 bit parity, physical NES-001 PCB test open; plus a faster `128 KiB` 1986 `UNROM-128` alternative at `0.602 s` raw / `0.636 s` Mesen 2 BG with `70.8%` zero-edit raw screens and `71.4%` raw paired pipes). A `27.9 KiB` WASM launcher plays both ROMs in the browser at 60 FPS with 4-channel 2A03 audio.
-2. **Intermediate Milestone — Browser Prototype (`web/`):** A C99 WebAssembly SIMD128 kernel (`6.87 KiB`) and QAT-INT4 weights (`91.53 KiB`, `98.40 KiB` total, `169,794` decoder params) run inside a Web Worker. The decoder produces 32-tile chunks in `0.068 ms` (`98.91%` untouched neural tiles, `90.8%` raw → `99.6%` repaired playability, `72.4%` raw paired pipes and `93.0%` `2×2` corpus match vs. `0.1%` / `79.3%` for row-wise noise; `0` runtime npm dependencies, `382 KiB` total production bundle).
+1. **Primary Target — Stock 1985 NES Cartridge (`nes/`):** Playable `40 KiB` 1985 `NROM-256` ROM targeting unmodified `1.789773 MHz` MOS 6502 hardware (`34,126` decoder params / `12,005` active ternary & 5-level weights with weight-tied `2×2` metatile pipe templates; `D1`+`D2` compiled into unrolled 3-cycle `ADC`/`SBC` opcodes covering `76.4%` of runtime ops, `FC0`/`FC1`/`D0` as compact zero-multiply tables; `32,739 / 32,762 B` PRG, `1,970 / 2,048 B` stock RAM (`78 B` free), `0.735 s` mean raw compute / `0.786 s` live background forging in Mesen 2, `START`-timing-seeded LFSR, Power Core shield & 1-UP Core `?`-block pickups, multi-variant clouds/horizon props/tile skins, and authentic `TOP SCORE` tracking; `99.25%` untouched neural tiles, `48.8%` zero-edit raw screens, `59.2%` raw paired pipes, `91.5%` raw `2×2` corpus match vs. `0.0%` / `79.4%` noise, `99.8%` NES-physics reachability; verified in headless dot-accurate Mesen 2 with `224/224` Stage 1 bit parity, physical NES-001 PCB test open; plus a faster `128 KiB` 1986 `UNROM-128` alternative at `0.568 s` raw / `0.603 s` Mesen 2 BG with `55.8%` zero-edit raw screens, `100.0%` unique screens, and `100.0%` NES-physics reachability). A `27.9 KiB` WASM launcher plays both ROMs in the browser at 60 FPS with 4-channel 2A03 audio and per-ROM `localStorage` best scores.
+2. **Intermediate Milestone — Browser Prototype (`web/`):** A C99 WebAssembly SIMD128 kernel (`9.80 KiB`) and QAT-INT4 weights (`91.53 KiB`, `101.33 KiB` total, `169,794` decoder params) run inside a Web Worker. The decoder produces 32-tile chunks in `0.062 ms` median (`98.91%` untouched neural tiles, `90.6%` raw → `99.3%` repaired playability, `72.4%` raw paired pipes and `93.0%` `2×2` corpus match vs. `0.1%` / `79.3%` for row-wise noise; 4-canvas static ring pool, Power Core shield & 1-UP Core pickups, varied clouds/horizon props; `0` runtime npm dependencies).
 3. **Python ML Pipelines (`src/`):** Scripts generate original synthetic levels (`data/giovanni_public/`, `data/giovanni_pro/`), train Tile-VAE and QAT-INT4 decoders, and export ONNX and Micro-WASM binaries.
 
 ### Live Demos & Engineering Article (GitHub Pages Default Deployment)
 
 - **1985 NES Demo + Full Illustrated Article (Default Deployment):** https://mars-llm.github.io/super-giovanni-llm/
 - **Full-Screen 1985 `40 KiB` NES Cartridge Launcher + `.nes` download:** https://mars-llm.github.io/super-giovanni-llm/nes/launcher/ *(faster `128 KiB` 1986 UNROM alternative: [`?rom=unrom`](https://mars-llm.github.io/super-giovanni-llm/nes/launcher/?rom=unrom))*
-- **Intermediate Milestone — Browser Prototype (`98.4 KiB` Micro-WASM):** https://mars-llm.github.io/super-giovanni-llm/play/
+- **Intermediate Milestone — Browser Prototype (`101.3 KiB` Micro-WASM):** https://mars-llm.github.io/super-giovanni-llm/play/
 
 ### Prerequisites
 
@@ -100,7 +100,7 @@ python src/create_giovanni_dataset.py --num_levels 180 --output_dir data/giovann
 python src/train_tile_vae.py --tilemap_dir data/giovanni_public/tilemaps --epochs 60 --batch_size 64
 python src/generate_tile_levels.py --checkpoint checkpoints/tile_vae/tile_vae_epoch_060.pt --count 24 --theme all --playable_only --save_grid
 
-# Train the conditioned Tile-VAE and export the 98.4 KiB Micro-WASM decoder
+# Train the conditioned Tile-VAE and export the 101.3 KiB Micro-WASM decoder
 python src/conditioned_tile_vae.py --base_ch 24 --fc_bottleneck 64 --epochs 120 --seam_weight 3.0 --pipe_loss_weight 0.2 --output_dir checkpoints/cartridge_c24_b64
 python src/qat_int4_decoder.py --epochs 45
 python src/export_micro_wasm.py

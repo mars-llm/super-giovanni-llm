@@ -736,13 +736,13 @@
         name: "1985 NROM-256 (40 KiB · Mapper 0)",
         short: "NROM-256",
         url: "../super_giovanni_1985_nrom40k.nes",
-        expectedCyc: 1760000,
+        expectedCyc: 1406301,
       },
       unrom: {
         name: "1986 UNROM-128 (128 KiB · CHR-RAM)",
         short: "UNROM-128",
         url: "../super_giovanni_1986_unrom128k.nes",
-        expectedCyc: 1313000,
+        expectedCyc: 1078715,
       },
     };
 
@@ -999,6 +999,27 @@
       return mask & 0xFF;
     }
 
+    const BEST_KEYS = { nrom: "super_giovanni_nes_best_nrom", unrom: "super_giovanni_nes_best_unrom" };
+    function readLocalBest(slot) {
+      try {
+        const raw = localStorage.getItem(BEST_KEYS[slot] || BEST_KEYS.nrom);
+        if (!raw) return { score: 0, stage: 0 };
+        const p = JSON.parse(raw);
+        return { score: Math.max(0, Number(p.score) || 0), stage: Math.max(0, Number(p.stage) || 0) };
+      } catch {
+        return { score: 0, stage: 0 };
+      }
+    }
+    function updateLocalBest(slot, score, stage) {
+      const cur = readLocalBest(slot);
+      if (score > cur.score || stage > cur.stage) {
+        const next = { score: Math.max(cur.score, score), stage: Math.max(cur.stage, stage) };
+        try { localStorage.setItem(BEST_KEYS[slot] || BEST_KEYS.nrom, JSON.stringify(next)); } catch {}
+        return next;
+      }
+      return cur;
+    }
+
     function renderTelemetry() {
       const t = new Uint32Array(memory.buffer, NES_BASE + layout.telOff, 32);
       const ram = new Uint8Array(memory.buffer, NES_BASE + layout.ramOff, 2048);
@@ -1078,7 +1099,10 @@
         ? `${BOSS_NAMES[boss] || "BOSS"} [${bossHp}HP] · ${FX_NAMES[fx] || "FX"}`
         : `${FX_NAMES[fx] || "DAYLIGHT"}`;
       ui.tBoss.className = bossHp > 0 ? "tele-v hot" : "tele-v";
-      ui.tScore.textContent = `${String(score).padStart(6, "0")} · ${coins}c · ${lives}UP`;
+      const localBest = (!onTitle && mode === 0) ? updateLocalBest(currentSlot, score, stageNum) : readLocalBest(currentSlot);
+      const romTop = (ram[0x07CF] * 100 + ram[0x07D0]) * 100;
+      const shownBest = Math.max(localBest.score, romTop, score);
+      ui.tScore.textContent = `${String(score).padStart(6, "0")} · TOP ${String(shownBest).padStart(6, "0")} · ${coins}c · ${lives}UP`;
       ui.tScore.className = lives === 0 ? "tele-v hot" : "tele-v";
 
       const zOff = onTitle ? 0xE0 : 0x07B4;
@@ -1116,7 +1140,7 @@
         ui.forgeFill.className = "forge-bar-fill ready";
         ui.forgeLabel.textContent = onTitle
           ? "STAGE #1 PRE-FORGED IN 6502 RAM ✓ · PRESS ENTER FOR 0 ms WAIT!"
-          : `NEXT STAGE PRE-FORGED IN RAM ✓ (0 ms WAIT!) · 1,963 / 2,048 B STOCK RAM`;
+          : `NEXT STAGE PRE-FORGED IN RAM ✓ (0 ms WAIT!) · 1,970 / 2,048 B STOCK RAM`;
         ui.forgeCycles.textContent = lastInfCyc > 0 ? `BG: ${(lastInfCyc / 1789773).toFixed(3)}s` : "READY";
         ui.forgeFill.style.width = "100%";
       } else {
@@ -1124,7 +1148,7 @@
         ui.forgeFill.className = "forge-bar-fill";
         ui.forgeLabel.textContent = onTitle
           ? "1985 TITLE BANNER · PRESS ENTER (START) OR C/TAB (SELECT)"
-          : `60 FPS 2C02 · ${chrIsRam ? "STOCK CHR-RAM" : "8K CHR-ROM"} · 1,963 / 2,048 B STOCK RAM`;
+          : `60 FPS 2C02 · ${chrIsRam ? "STOCK CHR-RAM" : "8K CHR-ROM"} · 1,970 / 2,048 B STOCK RAM`;
         ui.forgeCycles.textContent = lastInfCyc > 0 ? `BG: ${(lastInfCyc / 1789773).toFixed(3)}s` : "IDLE";
         ui.forgeFill.style.width = lastInfCyc > 0 ? "100%" : "0%";
       }

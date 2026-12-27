@@ -396,10 +396,16 @@ static int cpu_step(NES *nes) {
         /* AND / ORA / EOR / BIT */
         case 0x29: nes->A &= cpu_read(nes, nes->PC++); set_zn(nes, nes->A); nes->cycles += 2; break;
         case 0x25: nes->A &= nes->ram[cpu_read(nes, nes->PC++)]; set_zn(nes, nes->A); nes->cycles += 3; break;
+        case 0x2D: a = read16(nes, nes->PC); nes->PC += 2; nes->A &= cpu_read(nes, a); set_zn(nes, nes->A); nes->cycles += 4; break;
+        case 0x3D: base = read16(nes, nes->PC); nes->PC += 2; a = base + nes->X; nes->A &= cpu_read(nes, a); set_zn(nes, nes->A); nes->cycles += 4 + (((base ^ a) & 0xFF00) ? 1 : 0); break;
         case 0x09: nes->A |= cpu_read(nes, nes->PC++); set_zn(nes, nes->A); nes->cycles += 2; break;
         case 0x05: nes->A |= nes->ram[cpu_read(nes, nes->PC++)]; set_zn(nes, nes->A); nes->cycles += 3; break;
+        case 0x0D: a = read16(nes, nes->PC); nes->PC += 2; nes->A |= cpu_read(nes, a); set_zn(nes, nes->A); nes->cycles += 4; break;
+        case 0x1D: base = read16(nes, nes->PC); nes->PC += 2; a = base + nes->X; nes->A |= cpu_read(nes, a); set_zn(nes, nes->A); nes->cycles += 4 + (((base ^ a) & 0xFF00) ? 1 : 0); break;
         case 0x49: nes->A ^= cpu_read(nes, nes->PC++); set_zn(nes, nes->A); nes->cycles += 2; break;
         case 0x45: nes->A ^= nes->ram[cpu_read(nes, nes->PC++)]; set_zn(nes, nes->A); nes->cycles += 3; break;
+        case 0x4D: a = read16(nes, nes->PC); nes->PC += 2; nes->A ^= cpu_read(nes, a); set_zn(nes, nes->A); nes->cycles += 4; break;
+        case 0x5D: base = read16(nes, nes->PC); nes->PC += 2; a = base + nes->X; nes->A ^= cpu_read(nes, a); set_zn(nes, nes->A); nes->cycles += 4 + (((base ^ a) & 0xFF00) ? 1 : 0); break;
         case 0x24: v = nes->ram[cpu_read(nes, nes->PC++)]; nes->P = (nes->P & ~(FLAG_Z|FLAG_V|FLAG_N)) | ((nes->A & v) == 0 ? FLAG_Z : 0) | (v & (FLAG_V|FLAG_N)); nes->cycles += 3; break;
         case 0x2C: a = read16(nes, nes->PC); nes->PC += 2; v = cpu_read(nes, a); nes->P = (nes->P & ~(FLAG_Z|FLAG_V|FLAG_N)) | ((nes->A & v) == 0 ? FLAG_Z : 0) | (v & (FLAG_V|FLAG_N)); nes->cycles += 4; break;
 

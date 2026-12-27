@@ -23,16 +23,20 @@ const CHUNK_PX_W = CHUNK_W * TILE_PX; // 512 px
 interface ChunkLayerCache {
   canvas: HTMLCanvasElement;
   ctx: CanvasRenderingContext2D;
+  chunk: ActiveChunk | null;
   version: number;
   biome: BiomeName;
+  lastUsedTick: number;
 }
 
 export class GameRenderer {
   private ctx: CanvasRenderingContext2D;
   private sprites = new SpriteBank();
-  private cloudSprites: Record<"overworld" | "night", HTMLCanvasElement>;
+  private cloudSprites: Record<"overworld" | "night", HTMLCanvasElement[]>;
   private moonSprite: HTMLCanvasElement;
-  private chunkCache = new WeakMap<ActiveChunk, ChunkLayerCache>();
+  // 4-canvas static ring pool (eliminates per-chunk canvas allocation & GC pauses!)
+  private chunkPool: ChunkLayerCache[] = [];
+  private renderTick = 0;
   public showAiHud = false;
   public reducedMotion = false;
   public fps = 60;
@@ -46,9 +50,25 @@ export class GameRenderer {
     if (!ctx) throw new Error("2D canvas context unavailable");
     this.ctx = ctx;
     this.ctx.imageSmoothingEnabled = false;
+    for (let i = 0; i < 4; i++) {
+      const c = document.createElement("canvas");
+      c.width = CHUNK_PX_W;
+      c.height = VIEW_H;
+      const g = c.getContext("2d")!;
+      g.imageSmoothingEnabled = false;
+      this.chunkPool.push({ canvas: c, ctx: g, chunk: null, version: -1, biome: "overworld", lastUsedTick: 0 });
+    }
     this.cloudSprites = {
-      overworld: this.makeCloudSprite(BIOME_COLORS.overworld.cloudShadow),
-      night: this.makeCloudSprite(BIOME_COLORS.night.cloudShadow),
+      overworld: [
+        this.makeCloudSprite(BIOME_COLORS.overworld.cloudShadow, 0),
+        this.makeCloudSprite(BIOME_COLORS.overworld.cloudShadow, 1),
+        this.makeCloudSprite(BIOME_COLORS.overworld.cloudShadow, 2),
+      ],
+      night: [
+        this.makeCloudSprite(BIOME_COLORS.night.cloudShadow, 0),
+        this.makeCloudSprite(BIOME_COLORS.night.cloudShadow, 1),
+        this.makeCloudSprite(BIOME_COLORS.night.cloudShadow, 2),
+      ],
     };
     this.moonSprite = this.makeCrescentMoonSprite();
   }
@@ -71,16 +91,24 @@ export class GameRenderer {
   }
 
   private getOrBakeChunkLayer(ch: ActiveChunk): HTMLCanvasElement {
-    let entry = this.chunkCache.get(ch);
-    if (!entry) {
-      const c = document.createElement("canvas");
-      c.width = CHUNK_PX_W;
-      c.height = VIEW_H;
-      const g = c.getContext("2d")!;
-      g.imageSmoothingEnabled = false;
-      entry = { canvas: c, ctx: g, version: -1, biome: ch.biome };
-      this.chunkCache.set(ch, entry);
+    this.renderTick++;
+    let entry: ChunkLayerCache | undefined;
+    for (let i = 0; i < this.chunkPool.length; i++) {
+      if (this.chunkPool[i].chunk === ch) {
+        entry = this.chunkPool[i];
+        break;
+      }
     }
+    if (!entry) {
+      // Reuse least-recently-used pooled canvas slot (zero heap allocation!)
+      entry = this.chunkPool[0];
+      for (let i = 1; i < this.chunkPool.length; i++) {
+        if (this.chunkPool[i].lastUsedTick < entry.lastUsedTick) entry = this.chunkPool[i];
+      }
+      entry.chunk = ch;
+      entry.version = -1;
+    }
+    entry.lastUsedTick = this.renderTick;
 
     if (entry.version !== ch.staticVersion || entry.biome !== ch.biome) {
       const g = entry.ctx;
@@ -89,10 +117,45 @@ export class GameRenderer {
       const ceilingBrick = this.sprites.biomes[ch.biome].brick;
       const castleLava = this.sprites.biomes.castle.lava;
 
+      // Bake varied horizon props (bushes, grassy hills, picket fences) behind outdoor terrain
+      if (!isCeilingBiome) {
+        for (let localC = 2; localC < CHUNK_W - 4; localC += 6) {
+          const h = ((ch.chunkIndex * 31 + localC * 17) >>> 0) % 7;
+          const groundOk =
+            ch.tiles[(GAMEPLAY_H - 2) * CHUNK_W + localC] === Tile.Ground &&
+            ch.tiles[(GAMEPLAY_H - 2) * CHUNK_W + localC + 1] === Tile.Ground &&
+            ch.tiles[(GAMEPLAY_H - 3) * CHUNK_W + localC] === Tile.Sky &&
+            ch.tiles[(GAMEPLAY_H - 3) * CHUNK_W + localC + 1] === Tile.Sky;
+          if (!groundOk) continue;
+          const bx = localC * TILE_PX;
+          const by = (GAMEPLAY_H - 2) * TILE_PX;
+          if (h === 0 || h === 1) {
+            // Rounded grassy hill
+            g.fillStyle = ch.biome === "night" ? "#1e5e46" : "#2fa844";
+            g.fillRect(bx + 2, by - 12, 28, 12);
+            g.fillRect(bx + 6, by - 18, 20, 6);
+            g.fillStyle = ch.biome === "night" ? "#2d8a62" : "#56d458";
+            g.fillRect(bx + 8, by - 16, 8, 4);
+          } else if (h === 2 || h === 3) {
+            // 2-puff horizon bush
+            g.fillStyle = ch.biome === "night" ? "#1d6a50" : "#34b848";
+            g.fillRect(bx + 2, by - 8, 26, 8);
+            g.fillRect(bx + 6, by - 12, 18, 4);
+            g.fillStyle = ch.biome === "night" ? "#3ca078" : "#74e860";
+            g.fillRect(bx + 8, by - 10, 6, 3);
+          } else if (h === 4) {
+            // Low wooden fence
+            g.fillStyle = ch.biome === "night" ? "#6c6482" : "#c88642";
+            g.fillRect(bx + 2, by - 9, 28, 2);
+            g.fillRect(bx + 2, by - 4, 28, 2);
+            for (let p = 0; p < 4; p++) g.fillRect(bx + 4 + p * 7, by - 12, 3, 12);
+          }
+        }
+      }
+
       for (let localC = 0; localC < CHUNK_W; localC++) {
         const sx = localC * TILE_PX;
         if (isCeilingBiome && ch.tiles[localC] === Tile.Sky) {
-          // Subtle 4 px top cavern trim (decorative only — never implies a full solid block at row 0)
           g.drawImage(ceilingBrick, 0, 12, TILE_PX, 4, sx, 0, TILE_PX, 4);
         }
         for (let r = 0; r < GAMEPLAY_H; r++) {
@@ -106,7 +169,20 @@ export class GameRenderer {
             continue;
           }
           const sprite = this.sprites.getTileCanvas(ch.biome, tid, r, GAMEPLAY_H);
-          if (sprite) g.drawImage(sprite, sx, sy);
+          if (sprite) {
+            g.drawImage(sprite, sx, sy);
+            // Deterministic subtle brick/stone weathering accents for visual variety
+            const vHash = ((ch.chunkIndex * 19 + localC * 13 + r * 7) >>> 0) & 7;
+            if ((tid === Tile.Brick || tid === Tile.Ground) && vHash === 0) {
+              g.fillStyle = "rgba(16, 16, 24, 0.24)";
+              g.fillRect(sx + 3, sy + 5, 4, 2);
+              g.fillRect(sx + 10, sy + 11, 3, 2);
+            } else if (tid === Tile.Ground && r === GAMEPLAY_H - 2 && vHash === 1 && !isCeilingBiome) {
+              g.fillStyle = ch.biome === "night" ? "#48b080" : "#7ae858";
+              g.fillRect(sx + 2, sy, 3, 2);
+              g.fillRect(sx + 11, sy, 2, 2);
+            }
+          }
         }
       }
       entry.version = ch.staticVersion;
@@ -116,19 +192,22 @@ export class GameRenderer {
     return entry.canvas;
   }
 
-  private makeCloudSprite(shadowColor: string): HTMLCanvasElement {
+  private makeCloudSprite(shadowColor: string, variant: 0 | 1 | 2): HTMLCanvasElement {
+    const dims: Record<0 | 1 | 2, [number, number]> = { 0: [24, 11], 1: [34, 13], 2: [46, 14] };
+    const [w, h] = dims[variant];
     const c = document.createElement("canvas");
-    c.width = 34;
-    c.height = 13;
+    c.width = w;
+    c.height = h;
     const g = c.getContext("2d")!;
     g.fillStyle = "#101018";
-    g.fillRect(0, 4, 34, 9);
-    g.fillRect(6, 0, 22, 13);
+    g.fillRect(0, 4, w, h - 4);
+    g.fillRect(5, 0, w - 10, h);
+    if (variant === 2) g.fillRect(14, 0, 18, h);
     g.fillStyle = "#fcfcfc";
-    g.fillRect(1, 5, 32, 7);
-    g.fillRect(7, 1, 20, 11);
+    g.fillRect(1, 5, w - 2, h - 6);
+    g.fillRect(6, 1, w - 12, h - 2);
     g.fillStyle = shadowColor;
-    g.fillRect(1, 10, 32, 2);
+    g.fillRect(1, h - 3, w - 2, 2);
     return c;
   }
 
@@ -326,12 +405,35 @@ export class GameRenderer {
       ctx.drawImage(spr, px0, py0);
     }
 
+    // 3C) Original ?-Block Power-Ups (Power Core Shield & 1-UP Core)
+    for (const it of engine.powerUps) {
+      if (!it.alive) continue;
+      const ix0 = Math.round(it.prevX + (it.x - it.prevX) * alpha - camX);
+      const iy0 = Math.round(it.prevY + (it.y - it.prevY) * alpha);
+      if (ix0 < -14 || ix0 > VIEW_W + 14) continue;
+      const isOneUp = it.kind === "one_up";
+      ctx.fillStyle = "#101018";
+      ctx.fillRect(ix0 - 1, iy0 - 1, 12, 12);
+      ctx.fillStyle = isOneUp ? "#3cd856" : "#ff7a18";
+      ctx.fillRect(ix0, iy0, 10, 6);
+      ctx.fillStyle = isOneUp ? "#fff0a6" : "#48e0ff";
+      ctx.fillRect(ix0 + 2, iy0 + 1, 6, 4);
+      ctx.fillStyle = "#f4efe0";
+      ctx.fillRect(ix0 + 1, iy0 + 6, 8, 4);
+    }
+
     // 4) Super Giovanni (20×22 dominant-orange hero with 4-beat stride, skid, jump/fall & idle blink)
     const p = engine.player;
     const ix = p.prevX + (p.x - p.prevX) * alpha;
     const iy = p.prevY + (p.y - p.prevY) * alpha;
     const px = Math.round(ix - camX) - 3;
     const py = Math.round(iy) - 2;
+    if (engine.powerShield) {
+      // Crisp Overcharge Shield aura ring
+      ctx.strokeStyle = Math.floor(engine.elapsedSec * 10) % 2 === 0 ? "#48e0ff" : "#ffae42";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(px + 1, py + 1, 18, 20);
+    }
     let pSprite: HTMLCanvasElement;
     if (!p.onGround) {
       pSprite = p.vy < -25 ? this.sprites.chars.giovanniJump : this.sprites.chars.giovanniFall;
@@ -382,7 +484,7 @@ export class GameRenderer {
     ctx.font = "bold 8.5px monospace";
     ctx.fillText(`SCORE ${String(engine.score).padStart(6, "0")}`, 6, 12);
     ctx.fillStyle = "#fccc00";
-    ctx.fillText(`COINS ${String(engine.coins).padStart(2, "0")}`, 96, 12);
+    ctx.fillText(`C:${String(engine.coins).padStart(2, "0")} ${engine.lives}UP${engine.powerShield ? "*" : ""}`, 90, 12);
     ctx.fillStyle = "#8bb5ff";
     ctx.fillText(`${engine.distanceM}m`, 156, 12);
     ctx.fillStyle = "#ffe388";
@@ -435,12 +537,14 @@ export class GameRenderer {
     }
 
     if (biome === "overworld" || biome === "night") {
-      // Pre-rendered crisp pixel cloud blits (6 drawImage calls instead of 30 fillRects/frame)
-      const cloud = this.cloudSprites[biome];
+      // 3 distinct pre-rendered cloud sizes (small, medium, wide) at varied parallax speeds
+      const clouds = this.cloudSprites[biome];
       for (let i = 0; i < 6; i++) {
-        const cx = ((i * 110 - Math.floor(camX * 0.25)) % (VIEW_W + 64) + (VIEW_W + 64)) % (VIEW_W + 64) - 32;
-        const cy = 26 + (i % 2) * 18;
-        ctx.drawImage(cloud, cx - 1, cy - 1);
+        const variant = (i * 2 + (i >> 1)) % 3;
+        const speed = variant === 0 ? 0.18 : variant === 1 ? 0.25 : 0.31;
+        const cx = ((i * 98 - Math.floor(camX * speed)) % (VIEW_W + 72) + (VIEW_W + 72)) % (VIEW_W + 72) - 42;
+        const cy = 22 + (i % 3) * 16;
+        ctx.drawImage(clouds[variant], cx, cy);
       }
     }
 

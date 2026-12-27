@@ -392,7 +392,7 @@ int32_t infer_chunk(
         lat_hash = (lat_hash ^ v) * 16777619u;
     }
 
-    /* 3. FC2 (64 -> 768 = 2x4x96 NHWC, 32-INT4 single-row SIMD128) */
+    /* 3. FC2 (64 -> 768 = 2x4x96 NHWC, 4-row vectorized SIMD128 with hsum4_i32x4) */
     float max_fc2 = 0.0f;
 #ifdef __wasm_simd128__
     v128_t fa0 = wasm_v128_load(buf_a + 0);
@@ -404,15 +404,33 @@ int32_t infer_chunk(
     v128_t a2_lo = wasm_u16x8_extend_low_u8x16(fa2),  a2_hi = wasm_u16x8_extend_high_u8x16(fa2);
     v128_t a3_lo = wasm_u16x8_extend_low_u8x16(fa3),  a3_hi = wasm_u16x8_extend_high_u8x16(fa3);
     v128_t vzero = wasm_f32x4_splat(0.0f);
+    v128_t vsfc0 = wasm_f32x4_splat(s_fc0);
+    v128_t vmax_fc2 = vzero;
 
-    for (int o = 0; o < FC2_OUT; o++) {
-        const uint8_t* row = fc2_w + (o << 5);
-        v128_t acc = mac32_u16_i4(wasm_i32x4_splat(0), a0_lo, a0_hi, a1_lo, a1_hi, row);
-        acc        = mac32_u16_i4(acc,                 a2_lo, a2_hi, a3_lo, a3_hi, row + 16);
-        float val = relu_f(sanitize_f((float)hsum_i32x4(acc) * (s_fc0 * read_f32_le(fc2_s + o * 4)) + read_f32_le(fc2_b + o * 4)));
-        tmp_f32[o] = val;
-        if (val > max_fc2) max_fc2 = val;
+    for (int o = 0; o < FC2_OUT; o += 4) {
+        const uint8_t* r0 = fc2_w + ((o + 0) << 5);
+        const uint8_t* r1 = r0 + 32;
+        const uint8_t* r2 = r1 + 32;
+        const uint8_t* r3 = r2 + 32;
+        v128_t c0 = mac32_u16_i4(wasm_i32x4_splat(0), a0_lo, a0_hi, a1_lo, a1_hi, r0);
+        c0        = mac32_u16_i4(c0,                  a2_lo, a2_hi, a3_lo, a3_hi, r0 + 16);
+        v128_t c1 = mac32_u16_i4(wasm_i32x4_splat(0), a0_lo, a0_hi, a1_lo, a1_hi, r1);
+        c1        = mac32_u16_i4(c1,                  a2_lo, a2_hi, a3_lo, a3_hi, r1 + 16);
+        v128_t c2 = mac32_u16_i4(wasm_i32x4_splat(0), a0_lo, a0_hi, a1_lo, a1_hi, r2);
+        c2        = mac32_u16_i4(c2,                  a2_lo, a2_hi, a3_lo, a3_hi, r2 + 16);
+        v128_t c3 = mac32_u16_i4(wasm_i32x4_splat(0), a0_lo, a0_hi, a1_lo, a1_hi, r3);
+        c3        = mac32_u16_i4(c3,                  a2_lo, a2_hi, a3_lo, a3_hi, r3 + 16);
+
+        v128_t sums = hsum4_i32x4(c0, c1, c2, c3);
+        v128_t eff  = wasm_f32x4_mul(vsfc0, wasm_v128_load(fc2_s + o * 4));
+        v128_t fv   = wasm_f32x4_add(wasm_f32x4_mul(wasm_f32x4_convert_i32x4(sums), eff),
+                                     wasm_v128_load(fc2_b + o * 4));
+        v128_t fin  = wasm_f32x4_eq(wasm_f32x4_sub(fv, fv), vzero);
+        fv          = wasm_f32x4_pmax(vzero, wasm_v128_and(fv, fin));
+        wasm_v128_store(tmp_f32 + o, fv);
+        vmax_fc2    = wasm_f32x4_pmax(vmax_fc2, fv);
     }
+    max_fc2 = hmax_f32x4(vmax_fc2);
 #else
     for (int o = 0; o < FC2_OUT; o++) {
         const uint8_t* row = fc2_w + (o << 5);
@@ -453,13 +471,19 @@ int32_t infer_chunk(
         const uint8_t* sc     = (stage == 0) ? d0_s  : d1_s;
         const uint8_t* bi     = (stage == 0) ? d0_b  : d1_b;
 
-        uint32_t free_off = (stage == 0) ? 6144u : 15360u;
-        float*   eff_s    = scratch_f32(scratch_bytes, free_off);
+        /* Pre-extend ALL in_u8 activations ONCE into free scratch (16x fewer u8->u16 extends!) */
+        float* eff_s = (stage == 0) ? scratch_f32(scratch_bytes, 6144u) : scratch_f32(scratch_bytes, 13824u);
         for (int oc = 0; oc < out_c; oc++) {
             eff_s[oc] = cur_scale * read_f32_le(sc + oc * 4);
         }
 #ifdef __wasm_simd128__
-        uint8_t* tap_ext_bytes = scratch_bytes + free_off + 256u;
+        uint8_t* in_ext = (stage == 0) ? (scratch_bytes + 6400u) : buf_b;
+        const int in_total = in_h * in_w * in_c;
+        for (int i = 0; i < in_total; i += 16) {
+            v128_t a16 = wasm_v128_load(in_u8 + i);
+            wasm_v128_store(in_ext + i * 2,      wasm_u16x8_extend_low_u8x16(a16));
+            wasm_v128_store(in_ext + i * 2 + 16, wasm_u16x8_extend_high_u8x16(a16));
+        }
         v128_t vmax_stage = vzero;
 #endif
         float stage_max = 0.0f;
@@ -472,6 +496,133 @@ int32_t infer_chunk(
             const int vy0 = (iy0 >= 0 && iy0 < in_h);
             const int vy1 = (iy1 >= 0 && iy1 < in_h);
 
+#ifdef __wasm_simd128__
+            /* Process by column parity (kx0 in {0,1}): pair same-parity interior pixels (ox, ox+2) to halve INT4 weight unpacks! */
+            for (int px = 0; px < 2; px++) {
+                int ox = px;
+                while (ox < out_w) {
+                    const int kx0 = (ox + 1) & 1;
+                    const int kx1 = kx0 + 2;
+                    const int ix0 = (ox + 1 - kx0) >> 1;
+                    const int ix1 = ix0 - 1;
+                    const int vx0 = (ix0 >= 0 && ix0 < in_w);
+                    const int vx1 = (ix1 >= 0 && ix1 < in_w);
+
+                    int ntaps = 0;
+                    if (vy0 && vx0) { tap_off[ntaps] = (uint32_t)((iy0 * in_w + ix0) * in_c * 2); tap_k[ntaps++] = (ky0 * 4 + kx0) * half_ic; }
+                    if (vy0 && vx1) { tap_off[ntaps] = (uint32_t)((iy0 * in_w + ix1) * in_c * 2); tap_k[ntaps++] = (ky0 * 4 + kx1) * half_ic; }
+                    if (vy1 && vx0) { tap_off[ntaps] = (uint32_t)((iy1 * in_w + ix0) * in_c * 2); tap_k[ntaps++] = (ky1 * 4 + kx0) * half_ic; }
+                    if (vy1 && vx1) { tap_off[ntaps] = (uint32_t)((iy1 * in_w + ix1) * in_c * 2); tap_k[ntaps++] = (ky1 * 4 + kx1) * half_ic; }
+
+                    const int can_pair = vx0 && vx1 && (ox + 2 < out_w) && (ix0 + 1 < in_w);
+                    if (can_pair) {
+                        const uint32_t px_stride = (uint32_t)(in_c * 2);
+                        float* dstA = tmp_f32 + (oy * out_w + ox) * out_c;
+                        float* dstB = tmp_f32 + (oy * out_w + ox + 2) * out_c;
+                        for (int oc = 0; oc < out_c; oc += 4) {
+                            const uint8_t* w0 = wq + (oc + 0) * w_oc_stride;
+                            const uint8_t* w1 = w0 + w_oc_stride;
+                            const uint8_t* w2 = w1 + w_oc_stride;
+                            const uint8_t* w3 = w2 + w_oc_stride;
+                            v128_t a0 = wasm_i32x4_splat(0), a1 = wasm_i32x4_splat(0);
+                            v128_t a2 = wasm_i32x4_splat(0), a3 = wasm_i32x4_splat(0);
+                            v128_t b0 = wasm_i32x4_splat(0), b1 = wasm_i32x4_splat(0);
+                            v128_t b2 = wasm_i32x4_splat(0), b3 = wasm_i32x4_splat(0);
+
+                            for (int t = 0; t < ntaps; t++) {
+                                const uint8_t* teA = in_ext + tap_off[t];
+                                const uint8_t* teB = teA + px_stride;
+                                const int koff = tap_k[t];
+                                for (int ic = 0; ic < in_c; ic += 16) {
+                                    v128_t xAlo = wasm_v128_load(teA + ic * 2 + 0);
+                                    v128_t xAhi = wasm_v128_load(teA + ic * 2 + 16);
+                                    v128_t xBlo = wasm_v128_load(teB + ic * 2 + 0);
+                                    v128_t xBhi = wasm_v128_load(teB + ic * 2 + 16);
+                                    const int wo = koff + (ic >> 1);
+                                    /* Unpack each INT4 weight ONCE, apply to BOTH pixels A and B! */
+                                    v128_t p0 = wasm_v128_load64_zero(w0 + wo);
+                                    v128_t wl0 = wasm_i16x8_extend_low_i8x16(wasm_i8x16_shr(wasm_i8x16_shl(p0, 4), 4));
+                                    v128_t wh0 = wasm_i16x8_extend_low_i8x16(wasm_i8x16_shr(p0, 4));
+                                    a0 = wasm_i32x4_add(a0, wasm_i32x4_add(wasm_i32x4_dot_i16x8(xAlo, wl0), wasm_i32x4_dot_i16x8(xAhi, wh0)));
+                                    b0 = wasm_i32x4_add(b0, wasm_i32x4_add(wasm_i32x4_dot_i16x8(xBlo, wl0), wasm_i32x4_dot_i16x8(xBhi, wh0)));
+
+                                    v128_t p1 = wasm_v128_load64_zero(w1 + wo);
+                                    v128_t wl1 = wasm_i16x8_extend_low_i8x16(wasm_i8x16_shr(wasm_i8x16_shl(p1, 4), 4));
+                                    v128_t wh1 = wasm_i16x8_extend_low_i8x16(wasm_i8x16_shr(p1, 4));
+                                    a1 = wasm_i32x4_add(a1, wasm_i32x4_add(wasm_i32x4_dot_i16x8(xAlo, wl1), wasm_i32x4_dot_i16x8(xAhi, wh1)));
+                                    b1 = wasm_i32x4_add(b1, wasm_i32x4_add(wasm_i32x4_dot_i16x8(xBlo, wl1), wasm_i32x4_dot_i16x8(xBhi, wh1)));
+
+                                    v128_t p2 = wasm_v128_load64_zero(w2 + wo);
+                                    v128_t wl2 = wasm_i16x8_extend_low_i8x16(wasm_i8x16_shr(wasm_i8x16_shl(p2, 4), 4));
+                                    v128_t wh2 = wasm_i16x8_extend_low_i8x16(wasm_i8x16_shr(p2, 4));
+                                    a2 = wasm_i32x4_add(a2, wasm_i32x4_add(wasm_i32x4_dot_i16x8(xAlo, wl2), wasm_i32x4_dot_i16x8(xAhi, wh2)));
+                                    b2 = wasm_i32x4_add(b2, wasm_i32x4_add(wasm_i32x4_dot_i16x8(xBlo, wl2), wasm_i32x4_dot_i16x8(xBhi, wh2)));
+
+                                    v128_t p3 = wasm_v128_load64_zero(w3 + wo);
+                                    v128_t wl3 = wasm_i16x8_extend_low_i8x16(wasm_i8x16_shr(wasm_i8x16_shl(p3, 4), 4));
+                                    v128_t wh3 = wasm_i16x8_extend_low_i8x16(wasm_i8x16_shr(p3, 4));
+                                    a3 = wasm_i32x4_add(a3, wasm_i32x4_add(wasm_i32x4_dot_i16x8(xAlo, wl3), wasm_i32x4_dot_i16x8(xAhi, wh3)));
+                                    b3 = wasm_i32x4_add(b3, wasm_i32x4_add(wasm_i32x4_dot_i16x8(xBlo, wl3), wasm_i32x4_dot_i16x8(xBhi, wh3)));
+                                }
+                            }
+                            v128_t ve = wasm_v128_load(eff_s + oc);
+                            v128_t vb = wasm_v128_load(bi + oc * 4);
+                            v128_t fvA = wasm_f32x4_add(wasm_f32x4_mul(wasm_f32x4_convert_i32x4(hsum4_i32x4(a0, a1, a2, a3)), ve), vb);
+                            v128_t fvB = wasm_f32x4_add(wasm_f32x4_mul(wasm_f32x4_convert_i32x4(hsum4_i32x4(b0, b1, b2, b3)), ve), vb);
+                            fvA = wasm_f32x4_pmax(vzero, wasm_v128_and(fvA, wasm_f32x4_eq(wasm_f32x4_sub(fvA, fvA), vzero)));
+                            fvB = wasm_f32x4_pmax(vzero, wasm_v128_and(fvB, wasm_f32x4_eq(wasm_f32x4_sub(fvB, fvB), vzero)));
+                            wasm_v128_store(dstA + oc, fvA);
+                            wasm_v128_store(dstB + oc, fvB);
+                            vmax_stage = wasm_f32x4_pmax(vmax_stage, wasm_f32x4_pmax(fvA, fvB));
+                        }
+                        ox += 4;
+                    } else {
+                        float* dst = tmp_f32 + (oy * out_w + ox) * out_c;
+                        for (int oc = 0; oc < out_c; oc += 4) {
+                            const uint8_t* w0 = wq + (oc + 0) * w_oc_stride;
+                            const uint8_t* w1 = w0 + w_oc_stride;
+                            const uint8_t* w2 = w1 + w_oc_stride;
+                            const uint8_t* w3 = w2 + w_oc_stride;
+                            v128_t acc0 = wasm_i32x4_splat(0), acc1 = wasm_i32x4_splat(0);
+                            v128_t acc2 = wasm_i32x4_splat(0), acc3 = wasm_i32x4_splat(0);
+                            for (int t = 0; t < ntaps; t++) {
+                                const uint8_t* te = in_ext + tap_off[t];
+                                const int koff = tap_k[t];
+                                int ic = 0;
+                                for (; ic + 32 <= in_c; ic += 32) {
+                                    v128_t a0_lo = wasm_v128_load(te + ic * 2 + 0);
+                                    v128_t a0_hi = wasm_v128_load(te + ic * 2 + 16);
+                                    v128_t a1_lo = wasm_v128_load(te + ic * 2 + 32);
+                                    v128_t a1_hi = wasm_v128_load(te + ic * 2 + 48);
+                                    const int wo = koff + (ic >> 1);
+                                    acc0 = mac32_u16_i4(acc0, a0_lo, a0_hi, a1_lo, a1_hi, w0 + wo);
+                                    acc1 = mac32_u16_i4(acc1, a0_lo, a0_hi, a1_lo, a1_hi, w1 + wo);
+                                    acc2 = mac32_u16_i4(acc2, a0_lo, a0_hi, a1_lo, a1_hi, w2 + wo);
+                                    acc3 = mac32_u16_i4(acc3, a0_lo, a0_hi, a1_lo, a1_hi, w3 + wo);
+                                }
+                                if (ic < in_c) {
+                                    v128_t a0_lo = wasm_v128_load(te + ic * 2 + 0);
+                                    v128_t a0_hi = wasm_v128_load(te + ic * 2 + 16);
+                                    const int wo = koff + (ic >> 1);
+                                    acc0 = mac16_u16_i4(acc0, a0_lo, a0_hi, w0 + wo);
+                                    acc1 = mac16_u16_i4(acc1, a0_lo, a0_hi, w1 + wo);
+                                    acc2 = mac16_u16_i4(acc2, a0_lo, a0_hi, w2 + wo);
+                                    acc3 = mac16_u16_i4(acc3, a0_lo, a0_hi, w3 + wo);
+                                }
+                            }
+                            v128_t sums = hsum4_i32x4(acc0, acc1, acc2, acc3);
+                            v128_t fv   = wasm_f32x4_add(wasm_f32x4_mul(wasm_f32x4_convert_i32x4(sums), wasm_v128_load(eff_s + oc)),
+                                                         wasm_v128_load(bi + oc * 4));
+                            v128_t fin  = wasm_f32x4_eq(wasm_f32x4_sub(fv, fv), vzero);
+                            fv          = wasm_f32x4_pmax(vzero, wasm_v128_and(fv, fin));
+                            wasm_v128_store(dst + oc, fv);
+                            vmax_stage = wasm_f32x4_pmax(vmax_stage, fv);
+                        }
+                        ox += 2;
+                    }
+                }
+            }
+#else
             for (int ox = 0; ox < out_w; ox++) {
                 const int kx0 = (ox + 1) & 1;
                 const int kx1 = kx0 + 2;
@@ -486,18 +637,6 @@ int32_t infer_chunk(
                 if (vy1 && vx0) { tap_off[ntaps] = (uint32_t)((iy1 * in_w + ix0) * in_c); tap_k[ntaps++] = (ky1 * 4 + kx0) * half_ic; }
                 if (vy1 && vx1) { tap_off[ntaps] = (uint32_t)((iy1 * in_w + ix1) * in_c); tap_k[ntaps++] = (ky1 * 4 + kx1) * half_ic; }
 
-#ifdef __wasm_simd128__
-                const int tap_ext_stride = in_c * 2;
-                for (int t = 0; t < ntaps; t++) {
-                    const uint8_t* ap = in_u8 + tap_off[t];
-                    uint8_t* dst_ext = tap_ext_bytes + t * tap_ext_stride;
-                    for (int ic = 0; ic < in_c; ic += 16) {
-                        v128_t a16 = wasm_v128_load(ap + ic);
-                        wasm_v128_store(dst_ext + ic * 2,      wasm_u16x8_extend_low_u8x16(a16));
-                        wasm_v128_store(dst_ext + ic * 2 + 16, wasm_u16x8_extend_high_u8x16(a16));
-                    }
-                }
-#endif
                 float* dst = tmp_f32 + (oy * out_w + ox) * out_c;
 
                 for (int oc = 0; oc < out_c; oc += 4) {
@@ -506,45 +645,6 @@ int32_t infer_chunk(
                     const uint8_t* w2 = w1 + w_oc_stride;
                     const uint8_t* w3 = w2 + w_oc_stride;
 
-#ifdef __wasm_simd128__
-                    v128_t acc0 = wasm_i32x4_splat(0);
-                    v128_t acc1 = wasm_i32x4_splat(0);
-                    v128_t acc2 = wasm_i32x4_splat(0);
-                    v128_t acc3 = wasm_i32x4_splat(0);
-
-                    for (int t = 0; t < ntaps; t++) {
-                        const uint8_t* te = tap_ext_bytes + t * tap_ext_stride;
-                        const int koff = tap_k[t];
-                        int ic = 0;
-                        for (; ic + 32 <= in_c; ic += 32) {
-                            v128_t a0_lo = wasm_v128_load(te + ic * 2 + 0);
-                            v128_t a0_hi = wasm_v128_load(te + ic * 2 + 16);
-                            v128_t a1_lo = wasm_v128_load(te + ic * 2 + 32);
-                            v128_t a1_hi = wasm_v128_load(te + ic * 2 + 48);
-                            const int wo = koff + (ic >> 1);
-                            acc0 = mac32_u16_i4(acc0, a0_lo, a0_hi, a1_lo, a1_hi, w0 + wo);
-                            acc1 = mac32_u16_i4(acc1, a0_lo, a0_hi, a1_lo, a1_hi, w1 + wo);
-                            acc2 = mac32_u16_i4(acc2, a0_lo, a0_hi, a1_lo, a1_hi, w2 + wo);
-                            acc3 = mac32_u16_i4(acc3, a0_lo, a0_hi, a1_lo, a1_hi, w3 + wo);
-                        }
-                        if (ic < in_c) {
-                            v128_t a0_lo = wasm_v128_load(te + ic * 2 + 0);
-                            v128_t a0_hi = wasm_v128_load(te + ic * 2 + 16);
-                            const int wo = koff + (ic >> 1);
-                            acc0 = mac16_u16_i4(acc0, a0_lo, a0_hi, w0 + wo);
-                            acc1 = mac16_u16_i4(acc1, a0_lo, a0_hi, w1 + wo);
-                            acc2 = mac16_u16_i4(acc2, a0_lo, a0_hi, w2 + wo);
-                            acc3 = mac16_u16_i4(acc3, a0_lo, a0_hi, w3 + wo);
-                        }
-                    }
-
-                    v128_t sums = hsum4_i32x4(acc0, acc1, acc2, acc3);
-                    v128_t fv   = wasm_f32x4_add(wasm_f32x4_mul(wasm_f32x4_convert_i32x4(sums), wasm_v128_load(eff_s + oc)),
-                                                 wasm_v128_load(bi + oc * 4));
-                    fv = wasm_f32x4_pmax(fv, vzero);
-                    wasm_v128_store(dst + oc, fv);
-                    vmax_stage = wasm_f32x4_pmax(fv, vmax_stage);
-#else
                     int32_t s0 = 0, s1 = 0, s2 = 0, s3 = 0;
                     for (int t = 0; t < ntaps; t++) {
                         const uint8_t* ap = in_u8 + tap_off[t];
@@ -570,9 +670,9 @@ int32_t infer_chunk(
                     dst[oc + 1] = v1; if (v1 > stage_max) stage_max = v1;
                     dst[oc + 2] = v2; if (v2 > stage_max) stage_max = v2;
                     dst[oc + 3] = v3; if (v3 > stage_max) stage_max = v3;
-#endif
                 }
             }
+#endif
         }
 #ifdef __wasm_simd128__
         stage_max = hmax_f32x4(vmax_stage);
@@ -603,6 +703,147 @@ int32_t infer_chunk(
 
     uint32_t margin_sum = 0;
     const int w2_oc_stride = 16 * C1_OUT;
+#ifdef __wasm_simd128__
+    /* Pre-extend entire 8x16x24 buf_b ONCE into free tmp_f32+256 (6,144 B -> 14x fewer u8->u16 extends!) */
+    uint8_t* d2_in_ext = scratch_bytes + 256u;
+    for (int i = 0; i < H2 * W2 * C1_OUT; i += 16) {
+        v128_t p16 = wasm_v128_load(buf_b + i);
+        wasm_v128_store(d2_in_ext + i * 2,      wasm_u16x8_extend_low_u8x16(p16));
+        wasm_v128_store(d2_in_ext + i * 2 + 16, wasm_u16x8_extend_high_u8x16(p16));
+    }
+    for (int oy = 2; oy < H3; oy++) {
+        const int ky0 = (oy + 1) & 1;
+        const int ky1 = ky0 + 2;
+        const int iy0 = (oy + 1 - ky0) >> 1;
+        const int iy1 = iy0 - 1;
+        const int vy0 = (iy0 >= 0 && iy0 < H2);
+        const int vy1 = (iy1 >= 0 && iy1 < H2);
+
+        for (int px = 0; px < 2; px++) {
+            int ox = px;
+            while (ox < W3) {
+                const int kx0 = (ox + 1) & 1;
+                const int kx1 = kx0 + 2;
+                const int ix0 = (ox + 1 - kx0) >> 1;
+                const int ix1 = ix0 - 1;
+                const int vx0 = (ix0 >= 0 && ix0 < W2);
+                const int vx1 = (ix1 >= 0 && ix1 < W2);
+
+                int ntaps = 0;
+                if (vy0 && vx0) { tap_off[ntaps] = (uint32_t)((iy0 * W2 + ix0) * C1_OUT * 2); tap_k[ntaps++] = (ky0 * 4 + kx0) * C1_OUT; }
+                if (vy0 && vx1) { tap_off[ntaps] = (uint32_t)((iy0 * W2 + ix1) * C1_OUT * 2); tap_k[ntaps++] = (ky0 * 4 + kx1) * C1_OUT; }
+                if (vy1 && vx0) { tap_off[ntaps] = (uint32_t)((iy1 * W2 + ix0) * C1_OUT * 2); tap_k[ntaps++] = (ky1 * 4 + kx0) * C1_OUT; }
+                if (vy1 && vx1) { tap_off[ntaps] = (uint32_t)((iy1 * W2 + ix1) * C1_OUT * 2); tap_k[ntaps++] = (ky1 * 4 + kx1) * C1_OUT; }
+
+                const int can_pair = vx0 && vx1 && (ox + 2 < W3) && (ix0 + 1 < W2);
+                if (can_pair) {
+                    /* Pair two same-parity pixels (ox, ox+2): halve d2_w loads & i8->i16 extends! */
+                    uint8_t bestA = 0, bestB = 0;
+                    int hbA = 0, hsA = 0, hbB = 0, hsB = 0;
+                    float bvA = 0.0f, svA = 0.0f, bvB = 0.0f, svB = 0.0f;
+                    for (int oc = 0; oc < C2_OUT; oc += 2) {
+                        const int8_t* w0 = d2_w + oc * w2_oc_stride;
+                        const int8_t* w1 = w0 + w2_oc_stride;
+                        v128_t a0 = wasm_i32x4_splat(0), a1 = wasm_i32x4_splat(0);
+                        v128_t b0 = wasm_i32x4_splat(0), b1 = wasm_i32x4_splat(0);
+                        for (int t = 0; t < ntaps; t++) {
+                            const uint8_t* pA = d2_in_ext + tap_off[t];
+                            const uint8_t* pB = pA + C1_OUT * 2;
+                            v128_t xA0 = wasm_v128_load(pA + 0),  xA1 = wasm_v128_load(pA + 16), xA2 = wasm_v128_load(pA + 32);
+                            v128_t xB0 = wasm_v128_load(pB + 0),  xB1 = wasm_v128_load(pB + 16), xB2 = wasm_v128_load(pB + 32);
+                            const int tk = tap_k[t];
+                            v128_t wb0 = wasm_v128_load(w0 + tk);
+                            v128_t w00 = wasm_i16x8_extend_low_i8x16(wb0);
+                            v128_t w01 = wasm_i16x8_extend_high_i8x16(wb0);
+                            v128_t w02 = wasm_i16x8_extend_low_i8x16(wasm_v128_load64_zero(w0 + tk + 16));
+                            a0 = wasm_i32x4_add(a0, wasm_i32x4_add(wasm_i32x4_dot_i16x8(xA0, w00), wasm_i32x4_add(wasm_i32x4_dot_i16x8(xA1, w01), wasm_i32x4_dot_i16x8(xA2, w02))));
+                            b0 = wasm_i32x4_add(b0, wasm_i32x4_add(wasm_i32x4_dot_i16x8(xB0, w00), wasm_i32x4_add(wasm_i32x4_dot_i16x8(xB1, w01), wasm_i32x4_dot_i16x8(xB2, w02))));
+
+                            v128_t wb1 = wasm_v128_load(w1 + tk);
+                            v128_t w10 = wasm_i16x8_extend_low_i8x16(wb1);
+                            v128_t w11 = wasm_i16x8_extend_high_i8x16(wb1);
+                            v128_t w12 = wasm_i16x8_extend_low_i8x16(wasm_v128_load64_zero(w1 + tk + 16));
+                            a1 = wasm_i32x4_add(a1, wasm_i32x4_add(wasm_i32x4_dot_i16x8(xA0, w10), wasm_i32x4_add(wasm_i32x4_dot_i16x8(xA1, w11), wasm_i32x4_dot_i16x8(xA2, w12))));
+                            b1 = wasm_i32x4_add(b1, wasm_i32x4_add(wasm_i32x4_dot_i16x8(xB0, w10), wasm_i32x4_add(wasm_i32x4_dot_i16x8(xB1, w11), wasm_i32x4_dot_i16x8(xB2, w12))));
+                        }
+                        v128_t sums = hsum4_i32x4(a0, a1, b0, b1);
+                        v128_t scv = wasm_f32x4_make(d2_eff_s[oc], d2_eff_s[oc + 1], d2_eff_s[oc], d2_eff_s[oc + 1]);
+                        v128_t biv = wasm_f32x4_make(d2_bf[oc],    d2_bf[oc + 1],    d2_bf[oc],    d2_bf[oc + 1]);
+                        v128_t fv = wasm_f32x4_add(wasm_f32x4_mul(wasm_f32x4_convert_i32x4(sums), scv), biv);
+                        wasm_v128_store(tmp_f32 + 32, fv);
+                        for (int j = 0; j < 2; j++) {
+                            float vA = tmp_f32[32 + j];
+                            if (is_finite_f(vA)) {
+                                if (!hbA || vA > bvA) { if (hbA) { svA = bvA; hsA = 1; } bvA = vA; bestA = (uint8_t)(oc + j); hbA = 1; }
+                                else if (!hsA || vA > svA) { svA = vA; hsA = 1; }
+                            }
+                            float vB = tmp_f32[34 + j];
+                            if (is_finite_f(vB)) {
+                                if (!hbB || vB > bvB) { if (hbB) { svB = bvB; hsB = 1; } bvB = vB; bestB = (uint8_t)(oc + j); hbB = 1; }
+                                else if (!hsB || vB > svB) { svB = vB; hsB = 1; }
+                            }
+                        }
+                    }
+                    if (hbA && hsA) { float g = bvA - svA; if (g > 0.0f && is_finite_f(g)) margin_sum += (uint32_t)((g > 1000.0f ? 1000.0f : g) * 16.0f); }
+                    if (hbB && hsB) { float g = bvB - svB; if (g > 0.0f && is_finite_f(g)) margin_sum += (uint32_t)((g > 1000.0f ? 1000.0f : g) * 16.0f); }
+                    out_tiles[(oy - 2) * W3 + ox]     = bestA;
+                    out_tiles[(oy - 2) * W3 + ox + 2] = bestB;
+                    ox += 4;
+                } else {
+                    uint8_t best_id = 0;
+                    int has_best = 0, has_second = 0;
+                    float best_val = 0.0f, second_val = 0.0f;
+                    for (int grp = 0; grp < C2_OUT; grp += 5) {
+                        v128_t da0 = wasm_i32x4_splat(0), da1 = wasm_i32x4_splat(0);
+                        v128_t da2 = wasm_i32x4_splat(0), da3 = wasm_i32x4_splat(0);
+                        v128_t da4 = wasm_i32x4_splat(0);
+                        const int8_t* wg = d2_w + grp * w2_oc_stride;
+                        for (int t = 0; t < ntaps; t++) {
+                            const uint8_t* src_t = d2_in_ext + tap_off[t];
+                            const int8_t* wt = wg + tap_k[t];
+                            v128_t a0 = wasm_v128_load(src_t + 0);
+                            v128_t a1 = wasm_v128_load(src_t + 16);
+                            v128_t a2 = wasm_v128_load(src_t + 32);
+                            da0 = mac24_u16_i8(da0, a0, a1, a2, wt + 0 * w2_oc_stride);
+                            da1 = mac24_u16_i8(da1, a0, a1, a2, wt + 1 * w2_oc_stride);
+                            da2 = mac24_u16_i8(da2, a0, a1, a2, wt + 2 * w2_oc_stride);
+                            da3 = mac24_u16_i8(da3, a0, a1, a2, wt + 3 * w2_oc_stride);
+                            da4 = mac24_u16_i8(da4, a0, a1, a2, wt + 4 * w2_oc_stride);
+                        }
+                        v128_t fv03 = wasm_f32x4_add(
+                            wasm_f32x4_mul(wasm_f32x4_convert_i32x4(hsum4_i32x4(da0, da1, da2, da3)), wasm_v128_load(d2_eff_s + grp)),
+                            wasm_v128_load(d2_bf + grp)
+                        );
+                        wasm_v128_store(tmp_f32 + 32, fv03);
+                        tmp_f32[36] = (float)hsum_i32x4(da4) * d2_eff_s[grp + 4] + d2_bf[grp + 4];
+                        for (int j = 0; j < 5; j++) {
+                            float val = tmp_f32[32 + j];
+                            if (is_finite_f(val)) {
+                                if (!has_best || val > best_val) {
+                                    if (has_best) { second_val = best_val; has_second = 1; }
+                                    best_val = val;
+                                    best_id = (uint8_t)(grp + j);
+                                    has_best = 1;
+                                } else if (!has_second || val > second_val) {
+                                    second_val = val;
+                                    has_second = 1;
+                                }
+                            }
+                        }
+                    }
+                    if (has_best && has_second) {
+                        float gap = best_val - second_val;
+                        if (gap > 0.0f && is_finite_f(gap)) {
+                            margin_sum += (uint32_t)((gap > 1000.0f ? 1000.0f : gap) * 16.0f);
+                        }
+                    }
+                    out_tiles[(oy - 2) * W3 + ox] = best_id;
+                    ox += 2;
+                }
+            }
+        }
+    }
+#else
     for (int oy = 2; oy < H3; oy++) {
         const int ky0 = (oy + 1) & 1;
         const int ky1 = ky0 + 2;
@@ -631,47 +872,6 @@ int32_t infer_chunk(
             float best_val = 0.0f;
             float second_val = 0.0f;
 
-#ifdef __wasm_simd128__
-            /* 2 x 5-way inverted tap-outer loop -> ZERO t_ext stores, ZERO SIMD spills, tiny bytecode! */
-            for (int grp = 0; grp < C2_OUT; grp += 5) {
-                v128_t da0 = wasm_i32x4_splat(0), da1 = wasm_i32x4_splat(0);
-                v128_t da2 = wasm_i32x4_splat(0), da3 = wasm_i32x4_splat(0);
-                v128_t da4 = wasm_i32x4_splat(0);
-                for (int t = 0; t < ntaps; t++) {
-                    const uint8_t* ap = buf_b + tap_off[t];
-                    v128_t p16 = wasm_v128_load(ap);
-                    v128_t a0  = wasm_u16x8_extend_low_u8x16(p16);
-                    v128_t a1  = wasm_u16x8_extend_high_u8x16(p16);
-                    v128_t a2  = wasm_u16x8_extend_low_u8x16(wasm_v128_load64_zero(ap + 16));
-                    const int8_t* wt = d2_w + grp * w2_oc_stride + tap_k[t];
-                    da0 = mac24_u16_i8(da0, a0, a1, a2, wt + 0 * w2_oc_stride);
-                    da1 = mac24_u16_i8(da1, a0, a1, a2, wt + 1 * w2_oc_stride);
-                    da2 = mac24_u16_i8(da2, a0, a1, a2, wt + 2 * w2_oc_stride);
-                    da3 = mac24_u16_i8(da3, a0, a1, a2, wt + 3 * w2_oc_stride);
-                    da4 = mac24_u16_i8(da4, a0, a1, a2, wt + 4 * w2_oc_stride);
-                }
-                v128_t fv03 = wasm_f32x4_add(
-                    wasm_f32x4_mul(wasm_f32x4_convert_i32x4(hsum4_i32x4(da0, da1, da2, da3)), wasm_v128_load(d2_eff_s + grp)),
-                    wasm_v128_load(d2_bf + grp)
-                );
-                wasm_v128_store(tmp_f32 + 32, fv03);
-                tmp_f32[36] = (float)hsum_i32x4(da4) * d2_eff_s[grp + 4] + d2_bf[grp + 4];
-                for (int j = 0; j < 5; j++) {
-                    float val = tmp_f32[32 + j];
-                    if (is_finite_f(val)) {
-                        if (!has_best || val > best_val) {
-                            if (has_best) { second_val = best_val; has_second = 1; }
-                            best_val = val;
-                            best_id = (uint8_t)(grp + j);
-                            has_best = 1;
-                        } else if (!has_second || val > second_val) {
-                            second_val = val;
-                            has_second = 1;
-                        }
-                    }
-                }
-            }
-#else
             for (int oc = 0; oc < C2_OUT; oc++) {
                 const int8_t* wbase = d2_w + oc * w2_oc_stride;
                 int32_t acc = 0;
@@ -693,7 +893,6 @@ int32_t infer_chunk(
                     }
                 }
             }
-#endif
             if (has_best && has_second) {
                 float gap = best_val - second_val;
                 if (gap > 0.0f && is_finite_f(gap)) {
@@ -704,6 +903,7 @@ int32_t infer_chunk(
             out_tiles[(oy - 2) * W3 + ox] = best_id;
         }
     }
+#endif
 
     write_u32_le(scratch_bytes + GIO_TELEM_OFFSET + 0u, fc0_energy);
     write_u32_le(scratch_bytes + GIO_TELEM_OFFSET + 4u, d1_energy);

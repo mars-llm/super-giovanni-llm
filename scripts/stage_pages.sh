@@ -5,7 +5,7 @@
 # Stage the unified GitHub Pages site combining:
 #   - /             : 1985 40 KiB NES ROM Demo + Short Summary + Full Illustrated Article
 #   - /nes/launcher/: Full-Screen 1985/1986 NES 6502 WASM Emulator + raw .nes downloads
-#   - /play/        : Intermediate Milestone — 98.4 KiB Micro-WASM Browser Prototype
+#   - /play/        : Intermediate Milestone — 101.3 KiB Micro-WASM Browser Prototype
 #   - /article/     : Convenience redirect to ../#article
 
 set -euo pipefail
