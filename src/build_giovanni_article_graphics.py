@@ -4,16 +4,7 @@
 Unified Option C 1985 Super Giovanni Technical Manual (GES-85) Graphic & Review HTML Suite.
 Maintains all 10 visually consistent figures in exact reading order across the unified English X Article
 and the website Model Card:
-  - FIG. 01: fig00_live_horizon_concept.png        (Pixel-Bot Giovanni + unfolding AI horizon)
-  - FIG. 02: endless_super_giovanni_live.png       (Live Micro-WASM browser capture + Live AI Forge)
-  - FIG. 03: fig01_pixels_vs_tiles.png             (Pixels vs. Tile Space cutaway)
-  - FIG. 04: public_dataset_preview.png            (100% synthetic strips from data/giovanni_public/)
-  - FIG. 05: tile_vae_multibiome.png               (Selected, pipe-repaired 4-biome outputs)
-  - FIG. 06: fig02_neural_network_architecture.png (+ web/public/nn_architecture.webp — 169,794-param cutaway)
-  - FIG. 07: fig05_pareto_frontier.png             (Measured compression progression: 3.60 MiB -> 101.33 KiB)
-  - FIG. 08: fig03_browser_streaming_pipeline.png  (Zero-server two-thread Micro-WASM browser architecture)
-  - FIG. 09: fig04_jump_arc_kinematics.png         (Pixel-Bot Giovanni jump-arc & 0.1 ms guardrail guide)
-  - FIG. 10: fig11_nes6502_ppu_proof.png           (Cycle-accurate 1985 40 KiB NROM-256 2C02 PPU proof)
+See docs/article/README.md for the article order. Asset filenames retain their original numbers.
 Plus self-contained Base64-embedded docs/article/review_full_article.html.
 """
 from __future__ import annotations
@@ -155,7 +146,7 @@ def frame_illustration_plate(src_path: Path, out_path: Path, fig_num: str, title
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# FIG 02: AUTHENTIC LIVE BROWSER HERO CAPTURE (Part 1)
+# FIG 08: AUTHENTIC LIVE BROWSER HERO CAPTURE (Part 1)
 # ─────────────────────────────────────────────────────────────────────────────
 def build_fig02_live_capture(screenshot_path: Path):
     img = Image.open(screenshot_path).convert("RGB")
@@ -169,7 +160,7 @@ def build_fig02_live_capture(screenshot_path: Path):
     fig, ax = setup_canvas(
         "08",
         "BROWSER PROTOTYPE — 101.33 KiB MICRO-WASM LIVE",
-        "10,031 B WASM + 93,728 B INT4 · 0.062 ms p50",
+        "10,031 B WASM + 93,728 B INT4 · 0.062 ms median",
         figsize=(15.0, 15.0 * (ylim / 16.0)),
         ylim=ylim,
     )
@@ -180,7 +171,7 @@ def build_fig02_live_capture(screenshot_path: Path):
     ax.imshow(arr, extent=(x0, x0 + box_w, y0, y0 + box_h), interpolation="nearest", zorder=2, aspect="auto")
     ax.add_patch(Rectangle((x0, y0), box_w, box_h, facecolor="none", edgecolor=INK, linewidth=2.0, zorder=3))
 
-    footer_note(ax, "Giovanni clears Chunk 1. The 101.33 KiB browser engine generates Chunk 3 in the worker.")
+    footer_note(ax, "Browser prototype · The worker generates 32 columns of tiles per chunk.")
     out = ASSETS_DIR / "endless_super_giovanni_live.png"
     fig.savefig(out, bbox_inches="tight", facecolor=PAPER)
     plt.close(fig)
@@ -188,7 +179,7 @@ def build_fig02_live_capture(screenshot_path: Path):
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# FIG 04: AUTHENTIC 100% ORIGINAL SYNTHETIC DATASET EXHIBIT (Part 2)
+# FIG 03: AUTHENTIC 100% ORIGINAL SYNTHETIC DATASET EXHIBIT (Part 2)
 # ─────────────────────────────────────────────────────────────────────────────
 def build_fig04_synthetic_dataset():
     tile_dir = REPO_ROOT / "data" / "giovanni_public" / "tilemaps"
@@ -199,8 +190,8 @@ def build_fig04_synthetic_dataset():
     renderer = GiovanniTileRenderer("overworld")
     fig, ax = setup_canvas(
         "03",
-        "100% ORIGINAL SYNTHETIC TRAINING DATA — REPRODUCIBLE FROM ZERO",
-        "60 PUBLIC + 180 PRO LEVELS · 0% COPYRIGHTED MAPS",
+        "SYNTHETIC TRAINING LEVELS",
+        "60 PUBLIC + 180 PRO LEVELS",
         figsize=(15.0, 8.7),
         ylim=9.30,
     )
@@ -229,7 +220,7 @@ def build_fig04_synthetic_dataset():
         ax.add_patch(Rectangle((x0, y0), w, h + tag_h, facecolor="none", edgecolor=INK, linewidth=1.8, zorder=5))
         ax.text(x0 + 0.16, y0 + h + tag_h * 0.54, label, ha="left", va="center", fontsize=7.3, fontweight="bold", color=GOLD, family="monospace", zorder=6)
 
-    footer_note(ax, "PROVABLE ORIGIN: Every level & 16x16 sprite is generated from scratch by my procedural pipeline (full 7-stage proof runs in ~30 seconds).")
+    footer_note(ax, "The dataset generator builds each level from scratch. The tile renderer draws the 16×16 sprites.")
     out = ASSETS_DIR / "public_dataset_preview.png"
     fig.savefig(out, bbox_inches="tight", facecolor=PAPER)
     plt.close(fig)
@@ -237,7 +228,7 @@ def build_fig04_synthetic_dataset():
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# FIG 05: AUTHENTIC FOUR PIXEL-EXACT BIOMES FROM LIVE 456 KiB ONNX (Part 2)
+# FIG 04: AUTHENTIC FOUR PIXEL-EXACT BIOMES FROM LIVE 456 KiB ONNX (Part 2)
 # ─────────────────────────────────────────────────────────────────────────────
 def build_fig05_multibiome():
     import onnxruntime as ort
@@ -260,8 +251,8 @@ def build_fig05_multibiome():
 
     fig, ax = setup_canvas(
         "04",
-        "ONE 456 KiB TILE MODEL -> FOUR PIXEL-EXACT 8-BIT BIOMES",
-        "LIVE BN-FOLDED ONNX OUTPUT · 16x16 SPRITE ATLAS",
+        "FOUR BIOMES FROM ONE 456 KiB DECODER",
+        "SELECTED ONNX OUTPUTS AFTER PIPE REPAIR",
         figsize=(15.0, 8.7),
         ylim=9.30,
     )
@@ -299,7 +290,7 @@ def build_fig05_multibiome():
         ax.add_patch(Rectangle((x0, y0), w, h + tag_h, facecolor="none", edgecolor=INK, linewidth=1.8, zorder=5))
         ax.text(x0 + 0.16, y0 + h + tag_h * 0.54, label, ha="left", va="center", fontsize=7.3, fontweight="bold", color=GOLD, family="monospace", zorder=6)
 
-    footer_note(ax, "TILE-SPACE PAYOFF: The network predicts 448 tile IDs instead of RGB pixels — swapping worlds is a pure 16x16 sprite-sheet lookup.")
+    footer_note(ax, "The decoder selects 448 tiles per chunk. The renderer draws each tile with the sprite set for that biome.")
     out = ASSETS_DIR / "tile_vae_multibiome.png"
     fig.savefig(out, bbox_inches="tight", facecolor=PAPER)
     plt.close(fig)
@@ -307,16 +298,45 @@ def build_fig05_multibiome():
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# FIG 07: AUTHENTIC MEASURED 8-VARIANT COMPRESSION FRONTIER CHART (Part 2)
-# ─────────────────────────────────────────────────────────────────────────────
-def build_fig07_pareto():
-    fig, ax = setup_canvas("06", "COMPRESSION PROGRESSION — 3.60 MiB ONNX TO 101.33 KiB QAT-INT4 μWASM", "PAYLOAD · LATENCY · PARITY")
+# FIG 05: Browser decoder, before quantization and BatchNorm folding
+def build_fig05_architecture():
+    fig, ax = setup_canvas("05", "HOW THE BROWSER DECODER BUILDS A LEVEL", "169,794 PARAMETERS BEFORE EXPORT")
+    ax.text(0.65, 5.26, "From two columns of the last screen to 32 new ones",
+            fontsize=18, weight="bold", color=INK)
+    stages = [
+        ("INPUT", "368 values", "32 latent values", "320 edge values", "16 difficulty features"),
+        ("DENSE", "64 units", "Expand to 768 values", "Reshape to 2 × 4", "96 channels"),
+        ("UPSAMPLE", "4 × 8", "48 channels", "4 × 4 kernel", "Stride 2"),
+        ("UPSAMPLE", "8 × 16", "24 channels", "4 × 4 kernel", "Stride 2"),
+        ("TILE SCORES", "16 × 32", "10 classes per tile", "Pick the top score", "Keep 14 rows"),
+    ]
+    for i, (label, size, *details) in enumerate(stages):
+        x = 0.55 + i * 3.04
+        ax.add_patch(Rectangle((x, 2.15), 2.72, 2.57, facecolor="white", edgecolor=INK, lw=1.6))
+        ax.add_patch(Rectangle((x, 4.12), 2.72, 0.60, facecolor=INK))
+        ax.text(x + 0.16, 4.42, label, color=GOLD, family="monospace", weight="bold", va="center")
+        ax.text(x + 0.16, 3.61, size, color=GOOD_INK, fontsize=13, weight="bold")
+        for j, detail in enumerate(details):
+            ax.text(x + 0.16, 3.2 - j * 0.38, detail, fontsize=8.6, color=INK)
+        if i < 4:
+            ax.text(x + 2.88, 3.45, "›", ha="center", va="center", color=GIO_ORANGE, fontsize=21, weight="bold")
+    ax.text(0.65, 1.37, "101.33 KiB in the browser", fontsize=13, weight="bold", color=INK)
+    ax.text(5.15, 1.37, "93,728 B of weights + 10,031 B of WebAssembly     /     0.062 ms median inference in V8",
+            fontsize=9, family="monospace", color=GOOD_INK, weight="bold")
+    footer_note(ax, "The worker checks the jump path and repairs obstacles before it sends the 14 × 32 tile map to the game.")
+    out = ASSETS_DIR / "fig02_neural_network_architecture.png"
+    fig.savefig(out, bbox_inches="tight", facecolor=PAPER)
+    plt.close(fig)
+    Image.open(out).convert("RGB").save(REPO_ROOT / "web/public/nn_architecture.webp", quality=90, method=6)
 
-    names = ["c48\nfp32", "c32\nfp32", "c32\nint8", "c32_b96\nint8", "c24_b64\nONNX", "c16_b48\nONNX", "v1 INT8\nμWASM*", "v2 QAT4\nμWASM* ★"]
-    sizes_kb = [3690, 2141, 1040, 804, 456, 222, 181, 101.33]
-    p50_ms = [0.19, 0.11, 0.11, 0.07, 0.05, 0.04, 0.19, 0.062]
-    parity_pct = [100.0, 100.0, 99.78, 99.82, 99.73, 99.71, 99.77, 100.0]
-    colors = ["#8b90a0", "#8b90a0", "#4b79b8", "#3ef0ff", "#ffd830", "#f6ad55", "#c95600", "#ff7300"]
+
+# FIG 06: Recorded payload and latency measurements from docs/M4_BENCHMARKS.md
+def build_fig07_pareto():
+    fig, ax = setup_canvas("06", "DECODER SIZE AND MEDIAN TIME PER CHUNK", "ONNX RUNTIME CPU · V8 WEBASSEMBLY")
+    names = ["c48\nFP32", "c48\nINT8", "c32\nFP32", "c32\nINT8", "c32 b96\nINT8", "c24 b64\nINT8", "c16 b48\nINT8", "WASM\nINT4"]
+    sizes_kb = [3690, 2037, 2141, 1040, 804.3, 456, 221.9, 101.33]
+    p50_ms = [0.19, 0.20, 0.11, 0.11, 0.07, 0.05, 0.04, 0.062]
+    colors = ["#8b90a0", "#4b79b8", "#8b90a0", "#4b79b8", "#3ef0ff", "#ffd830", "#f6ad55", "#ff7300"]
 
     ax1 = fig.add_axes([0.185, 0.27, 0.32, 0.45])
     ax1.set_facecolor("#ffffff")
@@ -339,8 +359,8 @@ def build_fig07_pareto():
         zorder=6,
     )
     ax1.annotate(
-        "101.33 KiB TOTAL\n(< 128 KiB ROM)",
-        xy=(7.0, 260),
+        "101.3 KiB TOTAL\nCODE + WEIGHTS",
+        xy=(7.0, 101.33),
         xytext=(5.85, 1480),
         ha="center",
         va="center",
@@ -353,12 +373,12 @@ def build_fig07_pareto():
         zorder=6,
     )
     for b, sz in zip(bars, sizes_kb):
-        lbl = f"{sz/1024:.2f}MiB" if sz >= 1024 else (f"{sz:.2f}K" if sz < 105 else f"{int(sz)}K")
+        lbl = f"{sz/1024:.2f}MiB" if sz >= 1024 else (f"{sz:g}")
         ax1.text(b.get_x() + b.get_width() / 2, sz + 85, lbl, ha="center", va="bottom", fontsize=6.4, fontweight="bold", color=INK, family="monospace")
     ax1.set_xticks(x_pos)
     ax1.set_xticklabels(names, fontsize=5.8)
-    ax1.set_ylabel("Payload Size (KiB; *incl. WASM)", fontsize=7.6, fontweight="bold", color=INK, family="monospace")
-    ax1.set_title("PAYLOAD (ONNX MODEL-ONLY vs. *COMBINED μWASM)", fontsize=7.5, fontweight="bold", color=INK, family="monospace", pad=7)
+    ax1.set_ylabel("Payload (KiB)", fontsize=7.6, fontweight="bold", color=INK, family="monospace")
+    ax1.set_title("ONNX MODEL SIZE OR WASM CODE + WEIGHTS", fontsize=7.5, fontweight="bold", color=INK, family="monospace", pad=7)
     ax1.set_ylim(0, 4350)
     ax1.tick_params(axis="y", labelsize=7.0)
     ax1.grid(axis="y", alpha=0.25)
@@ -366,19 +386,18 @@ def build_fig07_pareto():
     ax2 = fig.add_axes([0.57, 0.27, 0.315, 0.45])
     ax2.set_facecolor("#ffffff")
     b2 = ax2.bar(x_pos, p50_ms, color=colors, edgecolor=INK, linewidth=1.35, width=0.66)
-    for i, (b, ms, par) in enumerate(zip(b2, p50_ms, parity_pct)):
-        par_lbl = "100%" if par >= 99.99 else f"{par:.1f}%"
-        tag = f"{ms:.3f}ms*\n({par_lbl})" if i >= len(names) - 2 else f"{ms:.2f}ms\n({par_lbl})"
+    for b, ms in zip(b2, p50_ms):
+        tag = f"{ms:g}"
         ax2.text(b.get_x() + b.get_width() / 2, ms + 0.007, tag, ha="center", va="bottom", fontsize=6.0, fontweight="bold", color=INK, family="monospace")
     ax2.set_xticks(x_pos)
     ax2.set_xticklabels(names, fontsize=5.8)
-    ax2.set_ylabel("Latency p50 (ms: CPU ORT / *V8 WASM)", fontsize=7.3, fontweight="bold", color=INK, family="monospace")
-    ax2.set_title("LATENCY p50 & ARGMAX PARITY (NO MIXED VALIDATORS)", fontsize=7.3, fontweight="bold", color=INK, family="monospace", pad=7)
+    ax2.set_ylabel("Median latency (ms)", fontsize=7.3, fontweight="bold", color=INK, family="monospace")
+    ax2.set_title("TIME TO DECODE ONE 32-COLUMN CHUNK", fontsize=7.3, fontweight="bold", color=INK, family="monospace", pad=7)
     ax2.set_ylim(0, 0.255)
     ax2.tick_params(axis="y", labelsize=7.0)
     ax2.grid(axis="y", alpha=0.25)
 
-    footer_note(ax, "The same validator checked 1,000 chunks. ONNX passed 91.4% before repair and 99.1% after repair. WASM passed 90.6% and 99.3%.")
+    footer_note(ax, "1,000 chunks per model · Pass rate before / after repair      ONNX (456 KiB)   91.4% / 99.1%       WASM (101.3 KiB)   90.6% / 99.3%")
     out = ASSETS_DIR / "fig05_pareto_frontier.png"
     fig.savefig(out, bbox_inches="tight", facecolor=PAPER)
     plt.close(fig)
@@ -387,7 +406,7 @@ def build_fig07_pareto():
 
 def build_fig11_nes6502_ppu() -> Path:
     """
-    Build pixel-exact GES-85 // FIG. 10 proof plate from unedited 256x240 NES 2C02 PPU framebuffers
+    Build pixel-exact GES-85 // FIG. 01 proof plate from unedited 256x240 NES 2C02 PPU framebuffers
     by running the cycle-timed Ricoh 2A03 + frame-snapshot 2C02 emulator (`nes/nes6502_emu.c`) live against
     the primary playable 1985 40 KiB NROM-256 cartridge (`nes/super_giovanni_1985_nrom40k.nes`).
     """
@@ -436,13 +455,13 @@ def build_fig11_nes6502_ppu() -> Path:
     draw.rectangle([0, bar_h, W, bar_h + red_h], fill=(255, 115, 0))
     draw.text((34, 26), "GES-85 // FIG. 01", font=f_hdr, fill=(255, 216, 48))
     draw.text((336, 26), "1985 40 KiB NROM-256 — LIVE 6502 + 2C02 PPU CAPTURES", font=f_hdr, fill=(255, 250, 240))
-    rtag = "1.79 MHz NTSC · 2 KB RAM · 0 MUL"
+    rtag = "1.79 MHz NTSC · 2 KiB RAM · 0 MUL"
     rb = draw.textbbox((0, 0), rtag, font=f_tag)
     draw.text((W - 34 - (rb[2] - rb[0]), 28), rtag, font=f_tag, fill=(62, 240, 255))
 
     y_row1 = bar_h + red_h + 24
     badge = "1985 NROM-256 · 40 KiB (MAPPER 0)"
-    spec = f"32,739 / 32,762 B PRG · 1,970 / 2,048 B RAM · {nrom_cyc/1789773.0:.3f} s RAW (8-screen mean, {nrom_cyc:,} cyc) · 100% PARITY"
+    spec = f"32,739 / 32,762 B PRG · 1,970 / 2,048 B RAM · {nrom_cyc/1789773.0:.3f} s RAW (8-screen mean, {nrom_cyc:,} cyc) · 0.786 s LIVE (Mesen 2)"
     bb = draw.textbbox((0, 0), badge, font=f_row_badge)
     bw = (bb[2] - bb[0]) + 24
     draw.rectangle([pad_x, y_row1, pad_x + bw, y_row1 + 36], fill=(255, 115, 0), outline=(16, 16, 24), width=2)
@@ -458,7 +477,7 @@ def build_fig11_nes6502_ppu() -> Path:
     # Bottom footer strip
     fy = img_y + sh + 26
     draw.rectangle([pad_x, fy, W - pad_x, fy + foot_h], fill=(243, 237, 224), outline=(16, 16, 24), width=3)
-    foot_txt = "Unedited 256x240 Ricoh 2A03 + 2C02 captures (Stages 1-4 from $1985 + START timing · STG 03: Neural FX Boss) · Faster 128 KiB 1986 UNROM (0.568 s) in launcher."
+    foot_txt = "Stages 1–4 · 256×240 emulator captures at 2× scale · Stage 1 matched the Python reference on all 224 tiles in Mesen 2."
     fb = draw.textbbox((0, 0), foot_txt, font=f_foot)
     draw.text(((W - (fb[2] - fb[0])) // 2, fy + 19), foot_txt, font=f_foot, fill=(16, 16, 24))
 
@@ -1114,13 +1133,12 @@ def build_review_html():
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--live_screenshot", type=Path, default=None, help="Raw live browser screenshot PNG to frame into FIG. 02")
+    parser.add_argument("--live_screenshot", type=Path, default=None, help="Raw live browser screenshot PNG to frame into FIG. 08")
     parser.add_argument("--nano_fig01", type=Path, default=None)
     parser.add_argument("--nano_fig03", type=Path, default=None)
-    parser.add_argument("--nano_fig06", type=Path, default=None)
     parser.add_argument("--nano_fig08", type=Path, default=None)
     parser.add_argument("--nano_fig09", type=Path, default=None)
-    parser.add_argument("--fig10", "--fig11", dest="fig11", action="store_true", help="Build FIG. 10 (unedited 1985 40 KiB NROM 2C02 PPU proof plate) and rebuild HTML review")
+    parser.add_argument("--fig10", "--fig11", dest="fig11", action="store_true", help="Build FIG. 01 (unedited 1985 40 KiB NROM 2C02 PPU proof plate) and rebuild HTML review")
     parser.add_argument("--html_only", action="store_true", help="Only rebuild docs/article/review_full_article.html with embedded Base64 visuals")
     args = parser.parse_args()
 
@@ -1128,24 +1146,19 @@ def main():
         build_fig11_nes6502_ppu()
     elif not args.html_only:
         if args.nano_fig01 and args.nano_fig01.exists():
-            frame_illustration_plate(args.nano_fig01, ASSETS_DIR / "fig00_live_horizon_concept.png", "01", "RUNNING INTO AN UNFOLDING AI HORIZON", "101.33 KiB MICRO-WASM // LIVE STREAM")
+            frame_illustration_plate(args.nano_fig01, ASSETS_DIR / "fig00_live_horizon_concept.png", "07", "BROWSER LEVEL STREAMING", "101.33 KiB MICRO-WASM")
         if args.live_screenshot and args.live_screenshot.exists():
             build_fig02_live_capture(args.live_screenshot)
         if args.nano_fig03 and args.nano_fig03.exists():
-            frame_illustration_plate(args.nano_fig03, ASSETS_DIR / "fig01_pixels_vs_tiles.png", "03", "PIXEL SPACE vs. DISCRETE TILE SPACE", "TILE SPACE // 145x FASTER PIVOT")
+            frame_illustration_plate(args.nano_fig03, ASSETS_DIR / "fig01_pixels_vs_tiles.png", "02", "PIXELS AND TILES", "49,152 RGB VALUES · 448 TILE IDS")
         build_fig04_synthetic_dataset()
         build_fig05_multibiome()
-        if args.nano_fig06 and args.nano_fig06.exists():
-            out_nn = ASSETS_DIR / "fig02_neural_network_architecture.png"
-            frame_illustration_plate(args.nano_fig06, out_nn, "06", "INSIDE THE 169,794-PARAM DECODER — LAYER BY LAYER", "456 KiB ONNX -> 91.5 KiB QAT-INT4")
-            web_nn = REPO_ROOT / "web" / "public" / "nn_architecture.webp"
-            Image.open(out_nn).convert("RGB").save(web_nn, format="WEBP", quality=82, method=6)
-            print(f"✅ Synced {web_nn} ({web_nn.stat().st_size // 1024} KB)")
+        build_fig05_architecture()
         build_fig07_pareto()
         if args.nano_fig08 and args.nano_fig08.exists():
-            frame_illustration_plate(args.nano_fig08, ASSETS_DIR / "fig03_browser_streaming_pipeline.png", "08", "ZERO-SERVER TWO-THREAD BROWSER ARCHITECTURE", "0.3 ms RENDER · 0.062 ms p50")
+            frame_illustration_plate(args.nano_fig08, ASSETS_DIR / "fig03_browser_streaming_pipeline.png", "09", "BROWSER THREADS", "0.3 ms RENDER · 0.062 ms median")
         if args.nano_fig09 and args.nano_fig09.exists():
-            frame_illustration_plate(args.nano_fig09, ASSETS_DIR / "fig04_jump_arc_kinematics.png", "09", "LOCKING THE 0.1 ms VALIDATOR TO GIOVANNI JUMP ARC", "4.62-TILE PEAK · 0 BROKEN PIPES")
+            frame_illustration_plate(args.nano_fig09, ASSETS_DIR / "fig04_jump_arc_kinematics.png", "10", "JUMP HEIGHT AND LANDING RULES", "74 PX CONTINUOUS · 71 PX AT 60 HZ")
         if (REPO_ROOT / "nes" / "super_giovanni_1985_nrom40k.nes").exists():
             build_fig11_nes6502_ppu()
 

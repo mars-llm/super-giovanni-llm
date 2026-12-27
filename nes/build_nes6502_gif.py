@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Marsmensch <marsmensch+928334@users.noreply.github.com>
 """
-Record an authentic, real-time animated GIF of the playable 1985 40 KB NROM-256 (or 1986 128 KB stock UNROM-128)
+Record an authentic, real-time animated GIF of the playable 1985 40 KiB NROM-256 (or 1986 128 KiB stock UNROM-128)
 NES cartridge running live through the cycle-timed Ricoh 2A03 (MOS 6502) + frame-snapshot 2C02 PPU emulator.
 
 Shows real 60-FPS gameplay (sampled at exact 20 FPS = 50 ms/frame real-time pacing — zero speed-up!)
@@ -50,8 +50,8 @@ def _badge_from_ines_header(rom_path: Path) -> str:
     mapper = ((hdr[6] >> 4) & 0x0F) | (hdr[7] & 0xF0)
     if mapper == 2:
         chr_desc = "CHR-RAM" if chr_kb == 0 else f"{chr_kb}K CHR"
-        return f"1986 UNROM-128 · {prg_kb} KB ({chr_desc})"
-    return f"1985 NROM-256 · {prg_kb + chr_kb} KB ({prg_kb}K+{chr_kb}K)"
+        return f"1986 UNROM-128 · {prg_kb} KiB ({chr_desc})"
+    return f"1985 NROM-256 · {prg_kb + chr_kb} KiB ({prg_kb}K+{chr_kb}K)"
 
 
 def build_nes_gif(rom_path: Path, out_gif: Path, num_screens: int = 4, storyboard_out: Path | None = None) -> dict:
@@ -96,7 +96,6 @@ def build_nes_gif(rom_path: Path, out_gif: Path, num_screens: int = 4, storyboar
         rgb_frames: list[Image.Image] = []
         durations: list[int] = []
 
-        default_forge_cyc = 1_320_000 if data.get("mapper") == 2 else 1_560_000
         for meta in frames_meta:
             im = Image.open(meta["ppm"]).convert("RGB").resize((sw, sh), Image.Resampling.NEAREST)
             canvas = Image.new("RGB", (W, H), (20, 21, 23))
@@ -125,21 +124,15 @@ def build_nes_gif(rom_path: Path, out_gif: Path, num_screens: int = 4, storyboar
                 draw.ellipse([12, by + 11, 22, by + 21], fill=(255, 106, 0) if bg_inf else (64, 224, 96))
                 draw.text(
                     (28, by + 8),
-                    f"1985 TITLE BANNER · CURSOR: {mode_lbl}",
+                    f"TITLE SCREEN · CURSOR: {mode_lbl}",
                     font=f_bot,
                     fill=(255, 228, 130),
                 )
                 if bg_inf:
                     cyc = int(meta["inf_cycles"])
-                    tot = max(default_forge_cyc, int(meta.get("last_inf_cycles", 0)))
-                    frac = min(0.99, cyc / tot)
-                    draw.text((28, by + 29), f"BG 6502 PRE-FORGE STG#01: {int(frac*100):2d}%", font=f_small, fill=(255, 196, 98))
-                    bx0, bx1, by0, by1 = 290, W - 12, by + 31, by + 42
-                    draw.rectangle([bx0, by0, bx1, by1], fill=(38, 42, 54), outline=(100, 108, 128), width=1)
-                    fill_w = max(2, int((bx1 - bx0 - 4) * frac))
-                    draw.rectangle([bx0 + 2, by0 + 2, bx0 + 2 + fill_w, by1 - 2], fill=(255, 106, 0))
+                    draw.text((28, by + 29), f"STAGE 01 · {cyc:,} CPU cycles elapsed", font=f_small, fill=(255, 196, 98))
                 else:
-                    rdy_txt = "STG#01 PRE-FORGED IN 6502 RAM ✓ (0 ms WAIT!)" if nxt_rdy else "2A03 4-CH LIVE · PRESS START"
+                    rdy_txt = "STAGE 01 READY IN RAM" if nxt_rdy else "2A03 4-CH LIVE · PRESS START"
                     draw.text((28, by + 29), rdy_txt, font=f_small, fill=(134, 239, 172))
             else:
                 scr = int(meta["screen"])
@@ -166,21 +159,15 @@ def build_nes_gif(rom_path: Path, out_gif: Path, num_screens: int = 4, storyboar
                 draw.text((28, by + 8), top_line, font=f_bot, fill=top_col)
                 if bg_inf:
                     cyc = int(meta["inf_cycles"])
-                    tot = max(default_forge_cyc, int(meta.get("last_inf_cycles", 0)))
-                    frac = min(0.99, cyc / tot)
                     draw.text(
                         (28, by + 29),
-                        f"BG FORGE STG#{scr+1:02d}: {int(frac*100):2d}% ({cyc/1789773.0:.2f}s)",
+                        f"STAGE {scr+1:02d} · {cyc:,} CPU cycles elapsed",
                         font=f_small,
                         fill=(255, 196, 98),
                     )
-                    bx0, bx1, by0, by1 = 292, W - 12, by + 31, by + 42
-                    draw.rectangle([bx0, by0, bx1, by1], fill=(38, 42, 54), outline=(100, 108, 128), width=1)
-                    fill_w = max(2, int((bx1 - bx0 - 4) * frac))
-                    draw.rectangle([bx0 + 2, by0 + 2, bx0 + 2 + fill_w, by1 - 2], fill=(255, 106, 0))
                 else:
                     rdy_lbl = (
-                        f"STG#{scr+1:02d} PRE-FORGED ✓ ({last_sec:.2f}s BG · 0 ms WAIT!)"
+                        f"STG#{scr+1:02d} READY ({last_sec:.3f} s in background)"
                         if nxt_rdy
                         else f"BG AI: {last_sec:.2f}s @ 1.79 MHz · 4-CH 2A03 LIVE"
                     )
