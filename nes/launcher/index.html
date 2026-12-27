@@ -957,20 +957,25 @@
 
     async function loadSlot(slot, forceRefetch = false) {
       const seq = ++loadSeq;
+      const meta = ROMS[slot];
+      let buf = !forceRefetch ? slotCache.get(slot) : null;
+      try {
+        if (!buf) {
+          const resp = await fetch(meta.url, { cache: "no-store" });
+          if (!resp.ok) throw new Error(`Failed to fetch ${meta.url}: HTTP ${resp.status}`);
+          buf = new Uint8Array(await resp.arrayBuffer());
+        }
+      } catch (err) {
+        if (seq !== loadSeq) return;
+        throw err;
+      }
+      if (seq !== loadSeq) return;
+      loadRomBytes(buf, meta.name, meta.short);
+      slotCache.set(slot, buf);
       currentSlot = slot;
       customRomBytes = null;
       ui.btnNrom.classList.toggle("active", slot === "nrom");
       ui.btnUnrom.classList.toggle("active", slot === "unrom");
-      const meta = ROMS[slot];
-      let buf = !forceRefetch ? slotCache.get(slot) : null;
-      if (!buf) {
-        const resp = await fetch(meta.url, { cache: "no-store" });
-        if (!resp.ok) throw new Error(`Failed to fetch ${meta.url}: HTTP ${resp.status}`);
-        buf = new Uint8Array(await resp.arrayBuffer());
-        slotCache.set(slot, buf);
-      }
-      if (seq !== loadSeq) return;
-      loadRomBytes(buf, meta.name, meta.short);
     }
 
     function pollGamepadMask() {
@@ -1355,6 +1360,7 @@
 
     async function handleLocalFile(file) {
       if (!file) return;
+      const seq = ++loadSeq;
       if (!layout) {
         ui.statusText.textContent = "WASM INITIALIZING — TRY AGAIN";
         return;
@@ -1368,12 +1374,14 @@
       try {
         await ensureAudio();
         const bytes = new Uint8Array(await file.arrayBuffer());
+        if (seq !== loadSeq) return;
         loadRomBytes(bytes, file.name, "CUSTOM");
         customRomBytes = bytes;
         customRomName = file.name;
         ui.btnNrom.classList.remove("active");
         ui.btnUnrom.classList.remove("active");
       } catch (err) {
+        if (seq !== loadSeq) return;
         ui.statusLed.className = "led gameover";
         ui.statusText.textContent = `LOAD FAILED: ${err.message}`;
         console.error(err);

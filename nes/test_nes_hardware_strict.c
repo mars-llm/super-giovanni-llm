@@ -10,7 +10,7 @@
  *        - 0 mid-frame $2003/$2004/$2005/$2006/$2007/$4014 writes while rendering ON
  *        - 0 mid-frame $2001 render-disable or render-enable outside VBlank
  *        - 0 spurious $2000.7 NMI enables while $2002.7 == 1
- *        - Exact worst-case NMI VBlank completion cycle offset (< 2,273 NTSC VBlank cycles)
+ *        - Finish PPU writes before cycle 2273. Record RTI separately.
  *        - Strict 2C02G OAM DRAM decay (>2,500 cycles blanked w/o fresh $4014 DMA)
  *   5) UNROM NMI Bank-7 isolation (NMI must NEVER fetch/read/write $8000-$BFFF or bankswitch!)
  *   6) Official 6502 opcodes ONLY + Stack pointer >= $E0 + 8-sprites/scanline limit
@@ -37,14 +37,18 @@ typedef struct {
     uint16_t first_nmi_bank_pc;
     uint16_t first_nmi_bank_addr;
     int in_nmi;
-    uint64_t last_nmi_start_cyc;
+    uint64_t vblank_start;
     uint64_t max_nmi_ppu_cyc_offset;
     int max_sprites_scanline;
     int sprite_overflow_frames;
     int oam_decay_enables;
     uint64_t oam_blank_cycles;
     int oam_fresh_dma;
-    int64_t total_ppu_writes_in_vblank;
+    uint64_t max_rti;
+    int test_pickups;
+    int pickup_case;
+    int pending_dma;
+    int pickup_errors;
 } StrictAudit;
 
 static StrictAudit g_aud;
@@ -115,7 +119,34 @@ static uint8_t peek_mem_safe(NES *n, uint16_t addr) {
     return 0;
 }
 
-static int step_audited(NES *n, int booted) {
+/* Set inputs when the ROM reads POP_TMR. Check the next hardware DMA. */
+static const struct {
+    uint8_t timer, type, tile, attr;
+} pickups[] = {
+    {0, 1, 80, 3}, {0, 2, 81, 2}, {0, 0, 0, 0},
+    {5, 1, 80, 3}, {5, 2, 81, 2}, {5, 0, 0, 0},
+    {2, 1, 80, 3}, {2, 2, 81, 2}, {2, 0, 0, 0},
+};
+#define PICKUP_COUNT (int)(sizeof(pickups) / sizeof(pickups[0]))
+
+static void check_pickup(NES *n) {
+    int i = g_aud.pickup_case++;
+    const uint8_t *sprite = &n->oam[14 * 4];
+    int visible = sprite[0] < 0xEF && sprite[0] == n->ram[0x07CC] &&
+                  sprite[1] == pickups[i].tile && sprite[2] == pickups[i].attr &&
+                  sprite[3] == n->ram[0x07CB];
+    int matches_shadow = memcmp(sprite, &n->ram[0x0238], 4) == 0;
+    if (!matches_shadow || (pickups[i].type ? !visible : sprite[0] != 0xFF)) {
+        fprintf(stderr, "Slot 14 case %d: Y=%u tile=%u attr=%u X=%u\n",
+                i, sprite[0], sprite[1], sprite[2], sprite[3]);
+        g_aud.pickup_errors++;
+    }
+    g_aud.pending_dma = 0;
+    n->ram[0x07CA] = 0;
+    n->ram[0x079A] = 0;
+}
+
+static void step_audited(NES *n, int booted) {
     uint16_t pc_before = n->PC;
     uint8_t op = peek_mem_safe(n, pc_before);
 
@@ -227,12 +258,21 @@ static int step_audited(NES *n, int booted) {
         }
     }
 
-    if (op == 0x40 && g_aud.in_nmi > 0) g_aud.in_nmi--;
+    if (g_aud.test_pickups && g_aud.pickup_case < PICKUP_COUNT && !g_aud.pending_dma &&
+        g_aud.in_nmi && op == 0xAD && abs_a == 0x079A && n->ram[0x0789] == 1 && !n->ram[0x079E]) {
+        int i = g_aud.pickup_case;
+        n->ram[0x079A] = pickups[i].timer;
+        n->ram[0x079C] = 64;
+        n->ram[0x07CA] = pickups[i].type;
+        n->ram[0x07CB] = 96;
+        n->ram[0x07CC] = 80;
+        g_aud.pending_dma = 1;
+    }
 
     int ok = cpu_step(n);
-    if (!ok) {
+    if (ok <= 0) {
         fprintf(stderr, "ILLEGAL/HALTED OPCODE $%02X at PC=$%04X!\n", op, pc_before);
-        return -1;
+        exit(EXIT_FAILURE);
     }
     uint64_t cyc = n->cycles - cyc_before;
 
@@ -246,6 +286,7 @@ static int step_audited(NES *n, int booted) {
     if (is_write && (eff_addr == 0x4014 || (eff_addr >= 0x2000 && eff_addr < 0x4000))) {
         uint16_t reg = (eff_addr == 0x4014) ? 0x4014 : (uint16_t)(0x2000 | (eff_addr & 7));
         if (reg == 0x4014) {
+            if (g_aud.pending_dma) check_pickup(n);
             g_aud.oam_fresh_dma = 1;
             g_aud.oam_blank_cycles = 0;
         }
@@ -261,22 +302,33 @@ static int step_audited(NES *n, int booted) {
                 g_aud.spurious_nmi_enable++;
             }
         }
-        if (g_aud.in_nmi && (reg == 0x2000 || reg == 0x2005 || reg == 0x2006 || reg == 0x2007 || reg == 0x4014)) {
-            g_aud.total_ppu_writes_in_vblank++;
-            uint64_t off = n->cycles - g_aud.last_nmi_start_cyc;
+        if (g_aud.in_nmi) {
+            uint64_t off = n->cycles - g_aud.vblank_start;
             if (off > g_aud.max_nmi_ppu_cyc_offset) g_aud.max_nmi_ppu_cyc_offset = off;
         }
     }
-    return (int)cyc;
+    /* RTI takes six cycles. Only PPU work must fit in VBlank. */
+    if (op == 0x40 && g_aud.in_nmi) {
+        uint64_t elapsed = n->cycles - g_aud.vblank_start;
+        if (elapsed > g_aud.max_rti) g_aud.max_rti = elapsed;
+        g_aud.in_nmi = 0;
+    }
 }
 
-static void dispatch_nmi_audited(NES *n) {
+static void check_oam_8sprite_limit(NES *n);
+
+static void dispatch_nmi_audited(NES *n, uint64_t scheduled) {
     uint8_t sp_b = n->SP;
     g_aud.ram_written[0x0100 | sp_b] = 1;
     g_aud.ram_written[0x0100 | (uint8_t)(sp_b - 1)] = 1;
     g_aud.ram_written[0x0100 | (uint8_t)(sp_b - 2)] = 1;
-    g_aud.in_nmi++;
-    g_aud.last_nmi_start_cyc = n->cycles;
+    check_oam_8sprite_limit(n);
+    if (g_aud.in_nmi) {
+        fprintf(stderr, "NMI still active at the next VBlank.\n");
+        exit(EXIT_FAILURE);
+    }
+    g_aud.in_nmi = 1;
+    g_aud.vblank_start = scheduled;
     cpu_nmi(n);
 }
 
@@ -302,13 +354,32 @@ static uint64_t hash_224(const uint8_t *buf) {
     return h;
 }
 
+typedef struct {
+    int uninit, bad_ppu, mid2001, oam_decay, bank7, spurious, max_spr, overflow, min_sp;
+    uint64_t last_ppu, rti;
+} AuditTotals;
+
+static void finish_run(NES *n, AuditTotals *t) {
+    t->uninit += g_aud.uninit_reads;
+    t->bad_ppu += n->bad_ppu_writes;
+    t->mid2001 += g_aud.midframe_2001_off + g_aud.midframe_2001_on;
+    t->oam_decay += g_aud.oam_decay_enables + n->bad_oam_enables;
+    t->bank7 += g_aud.nmi_bank_violations;
+    t->spurious += g_aud.spurious_nmi_enable;
+    t->overflow += g_aud.sprite_overflow_frames;
+    if (g_aud.max_sprites_scanline > t->max_spr) t->max_spr = g_aud.max_sprites_scanline;
+    if (n->min_sp < t->min_sp) t->min_sp = n->min_sp;
+    if (g_aud.max_nmi_ppu_cyc_offset > t->last_ppu) t->last_ppu = g_aud.max_nmi_ppu_cyc_offset;
+    if (g_aud.max_rti > t->rti) t->rti = g_aud.max_rti;
+    free(n->prg);
+}
+
 static int run_rom_audit(const char *rom_path, const char *tag) {
     int failures = 0;
     uint64_t ref_hashes[4] = {0};
     int all_match = 1;
-    int any_uninit = 0, any_bad_ppu = 0, any_oam_decay = 0, any_mid2001 = 0, any_nmi_bank = 0, any_spur = 0;
-    uint64_t worst_nmi_off = 0;
-    int worst_spr = 0, total_ovf_frames = 0;
+    AuditTotals totals = {.min_sp = 0xFF};
+    int pickup_ok = 0;
 
     for (uint32_t p = 0; p < 12; p++) {
         NES n;
@@ -320,6 +391,7 @@ static int run_rom_audit(const char *rom_path, const char *tag) {
         int booted = 0, pressed_title = 0, cur_stages = 0;
         uint8_t prev_done = 0;
         int64_t budget = 25000000LL;
+        g_aud.test_pickups = p == 0;
         if (p & 1) n.ppu_status = 0x80;
 
         while (cur_stages < 4 && budget > 0) {
@@ -328,11 +400,10 @@ static int run_rom_audit(const char *rom_path, const char *tag) {
             }
             if (n.cycles >= next_vbl) {
                 n.ppu_status |= 0x80; n.in_vblank = 1; vbl_clr = next_vbl + 2273ULL;
+                if (n.ppu_ctrl & 0x80) dispatch_nmi_audited(&n, next_vbl);
                 frame_num++;
                 next_vbl += (frame_num & 1ULL) ? 29781ULL : 29780ULL;
-                if (n.ppu_ctrl & 0x80) dispatch_nmi_audited(&n);
                 if (booted) {
-                    check_oam_8sprite_limit(&n);
                     if (n.ram[0x079E] == 1 && n.ram[0xF7] == 1 && n.ram[0x97] >= 68 && !pressed_title) {
                         n.pad_state = 0x08; pressed_title = 1;
                     } else if (n.ram[0x079E] == 0 && n.ram[0xF7] == 1 && n.ram[0xF8] == 0) {
@@ -343,9 +414,9 @@ static int run_rom_audit(const char *rom_path, const char *tag) {
                     }
                 }
             }
-            int cyc = step_audited(&n, booted);
-            if (cyc < 0) { failures++; break; }
-            budget -= cyc;
+            uint64_t before = n.cycles;
+            step_audited(&n, booted);
+            budget -= (int64_t)(n.cycles - before);
             if (!booted && (n.ppu_ctrl & 0x80)) { booted = 1; prev_done = n.ram[0xFE]; }
             if (booted && n.ram[0xFE] != prev_done) {
                 prev_done = n.ram[0xFE];
@@ -356,19 +427,9 @@ static int run_rom_audit(const char *rom_path, const char *tag) {
             }
         }
         if (cur_stages < 4) failures++;
-        any_uninit += g_aud.uninit_reads;
-        any_bad_ppu += (int)n.bad_ppu_writes;
-        any_oam_decay += g_aud.oam_decay_enables + (int)n.bad_oam_enables;
-        any_mid2001 += g_aud.midframe_2001_off + g_aud.midframe_2001_on;
-        any_nmi_bank += g_aud.nmi_bank_violations;
-        any_spur += g_aud.spurious_nmi_enable;
-        if (g_aud.max_nmi_ppu_cyc_offset > worst_nmi_off) worst_nmi_off = g_aud.max_nmi_ppu_cyc_offset;
-        if (g_aud.max_sprites_scanline > worst_spr) worst_spr = g_aud.max_sprites_scanline;
-        total_ovf_frames += g_aud.sprite_overflow_frames;
-        free(n.prg);
+        if (p == 0) pickup_ok = g_aud.pickup_case == PICKUP_COUNT && !g_aud.pickup_errors;
+        finish_run(&n, &totals);
     }
-
-    if (!all_match || any_uninit || any_bad_ppu || any_oam_decay || any_mid2001 || any_nmi_bank || any_spur || worst_nmi_off >= 2273ULL || total_ovf_frames > 0) failures++;
 
     /* Real NES-001 Soft Reset (Disable PPU Reset ON!) at 6 frame phases incl. -5 cyc before NMI */
     int soft_ok = 1;
@@ -382,12 +443,13 @@ static int run_rom_audit(const char *rom_path, const char *tag) {
             if (vbl_clr && n.cycles >= vbl_clr) { n.ppu_status &= ~0x80; n.in_vblank = 0; vbl_clr = 0; }
             if (n.cycles >= next_vbl) {
                 n.ppu_status |= 0x80; n.in_vblank = 1; vbl_clr = next_vbl + 2273ULL;
-                frame_num++; next_vbl += (frame_num & 1ULL) ? 29781ULL : 29780ULL;
-                if (n.ppu_ctrl & 0x80) dispatch_nmi_audited(&n);
+                if (n.ppu_ctrl & 0x80) dispatch_nmi_audited(&n, next_vbl);
+                frame_num++;
+                next_vbl += (frame_num & 1ULL) ? 29781ULL : 29780ULL;
                 if (booted && n.ram[0x079E] == 1 && n.ram[0xF7] == 1) n.pad_state = 0x08;
                 else n.pad_state = 0x00;
             }
-            if (step_audited(&n, booted) < 0) { failures++; break; }
+            step_audited(&n, booted);
             if (!booted && (n.ppu_ctrl & 0x80)) booted = 1;
             if (booted && n.ram[0xFE] >= 1 && n.cycles > 4200000ULL) break;
         }
@@ -398,11 +460,14 @@ static int run_rom_audit(const char *rom_path, const char *tag) {
                 if (vbl_clr && n.cycles >= vbl_clr) { n.ppu_status &= ~0x80; n.in_vblank = 0; vbl_clr = 0; }
                 if (n.cycles >= next_vbl) {
                     n.ppu_status |= 0x80; n.in_vblank = 1; vbl_clr = next_vbl + 2273ULL;
-                    frame_num++; next_vbl += (frame_num & 1ULL) ? 29781ULL : 29780ULL;
-                    if (n.ppu_ctrl & 0x80) dispatch_nmi_audited(&n);
+                    if (n.ppu_ctrl & 0x80) dispatch_nmi_audited(&n, next_vbl);
+                    frame_num++;
+                    next_vbl += (frame_num & 1ULL) ? 29781ULL : 29780ULL;
                 }
-                if (step_audited(&n, booted) < 0) { soft_ok = 0; break; }
+                step_audited(&n, booted);
             }
+            /* The PPU keeps its old NMI enable until RESET writes $2000. */
+            int reset_disabled_nmi = 0;
             n.PC = read16(&n, 0xFFFC);
             n.P |= FLAG_I;
             n.SP = (uint8_t)(n.SP - 3);
@@ -415,23 +480,22 @@ static int run_rom_audit(const char *rom_path, const char *tag) {
                 if (vbl_clr && n.cycles >= vbl_clr) { n.ppu_status &= ~0x80; n.in_vblank = 0; vbl_clr = 0; }
                 if (n.cycles >= next_vbl) {
                     n.ppu_status |= 0x80; n.in_vblank = 1; vbl_clr = next_vbl + 2273ULL;
-                    frame_num++; next_vbl += (frame_num & 1ULL) ? 29781ULL : 29780ULL;
-                    if (n.ppu_ctrl & 0x80) dispatch_nmi_audited(&n);
+                    if (n.ppu_ctrl & 0x80) dispatch_nmi_audited(&n, next_vbl);
+                    frame_num++;
+                    next_vbl += (frame_num & 1ULL) ? 29781ULL : 29780ULL;
                 }
-                if (step_audited(&n, booted) < 0) { soft_ok = 0; break; }
-                if (!booted && n.ram[0x079E] == 1 && (n.ppu_ctrl & 0x80)) booted = 1;
+                step_audited(&n, booted);
+                if (!(n.ppu_ctrl & 0x80)) reset_disabled_nmi = 1;
+                if (reset_disabled_nmi && (n.ppu_ctrl & 0x80)) booted = 1;
                 if (booted && n.ram[0x079E] == 1 && n.ram[0xF7] == 1) { recovered = 1; break; }
             }
             if (!recovered) { soft_ok = 0; failures++; }
         }
-        free(n.prg);
+        finish_run(&n, &totals);
     }
 
     /* 50-Stage Continuous Endless AI Generation (incl. 6 full live AI-Demo clears) */
     int cur_s = 0, unique_cnt = 0, boss_stages = 0;
-    uint8_t final_min_sp = 0xFF;
-    uint64_t end_nmi_off = 0;
-    int end_max_spr = 0;
     {
         NES n;
         if (load_rom_raw(&n, rom_path, 9) != 0) return 1;
@@ -446,10 +510,10 @@ static int run_rom_audit(const char *rom_path, const char *tag) {
             if (vbl_clr && n.cycles >= vbl_clr) { n.ppu_status &= ~0x80; n.in_vblank = 0; vbl_clr = 0; }
             if (n.cycles >= next_vbl) {
                 n.ppu_status |= 0x80; n.in_vblank = 1; vbl_clr = next_vbl + 2273ULL;
-                frame_num++; next_vbl += (frame_num & 1ULL) ? 29781ULL : 29780ULL;
-                if (n.ppu_ctrl & 0x80) dispatch_nmi_audited(&n);
+                if (n.ppu_ctrl & 0x80) dispatch_nmi_audited(&n, next_vbl);
+                frame_num++;
+                next_vbl += (frame_num & 1ULL) ? 29781ULL : 29780ULL;
                 if (booted) {
-                    check_oam_8sprite_limit(&n);
                     if (n.ram[0x079E] == 1) {
                         if (!pressed_sel && frame_num >= 6) { n.pad_state = 0x04; pressed_sel = 1; }
                         else if (pressed_sel && !pressed_start && n.ram[0xF7] == 1 && frame_num >= 10) { n.pad_state = 0x08; pressed_start = 1; }
@@ -464,9 +528,9 @@ static int run_rom_audit(const char *rom_path, const char *tag) {
                     }
                 }
             }
-            int cyc = step_audited(&n, booted);
-            if (cyc < 0) { failures++; break; }
-            budget -= cyc;
+            uint64_t before = n.cycles;
+            step_audited(&n, booted);
+            budget -= (int64_t)(n.cycles - before);
             if (!booted && (n.ppu_ctrl & 0x80)) { booted = 1; prev_done = n.ram[0xFE]; }
             if (booted && n.ram[0xFE] != prev_done) {
                 prev_done = n.ram[0xFE];
@@ -478,17 +542,8 @@ static int run_rom_audit(const char *rom_path, const char *tag) {
                 if (n.ram[0x07A5] != 0) boss_stages++;
             }
         }
-        final_min_sp = n.min_sp;
-        end_nmi_off = g_aud.max_nmi_ppu_cyc_offset;
-        end_max_spr = g_aud.max_sprites_scanline;
-        total_ovf_frames += g_aud.sprite_overflow_frames;
-        if (cur_s < 50 || unique_cnt < 48 || g_aud.uninit_reads || n.bad_ppu_writes ||
-            g_aud.midframe_2001_off || g_aud.midframe_2001_on || g_aud.oam_decay_enables ||
-            n.bad_oam_enables || g_aud.nmi_bank_violations || n.min_sp < 0xE0 || end_nmi_off >= 2273ULL ||
-            g_aud.sprite_overflow_frames > 0) {
-            failures++;
-        }
-        free(n.prg);
+        if (cur_s < 50 || unique_cnt < 48) failures++;
+        finish_run(&n, &totals);
     }
 
     /* Timing-Seeded LFSR Entropy Check: START on frame 68 vs frame 101 must yield same Stage 1 & distinct Stage 2! */
@@ -508,8 +563,9 @@ static int run_rom_audit(const char *rom_path, const char *tag) {
                 if (vbl_clr && n.cycles >= vbl_clr) { n.ppu_status &= ~0x80; n.in_vblank = 0; vbl_clr = 0; }
                 if (n.cycles >= next_vbl) {
                     n.ppu_status |= 0x80; n.in_vblank = 1; vbl_clr = next_vbl + 2273ULL;
-                    frame_num++; next_vbl += (frame_num & 1ULL) ? 29781ULL : 29780ULL;
-                    if (n.ppu_ctrl & 0x80) dispatch_nmi_audited(&n);
+                    if (n.ppu_ctrl & 0x80) dispatch_nmi_audited(&n, next_vbl);
+                    frame_num++;
+                    next_vbl += (frame_num & 1ULL) ? 29781ULL : 29780ULL;
                     if (booted) {
                         if (n.ram[0x079E] == 1 && n.ram[0xF7] == 1 && n.ram[0x97] >= target_f[ti] && !pressed_t) {
                             n.pad_state = 0x08; pressed_t = 1;
@@ -521,9 +577,9 @@ static int run_rom_audit(const char *rom_path, const char *tag) {
                         }
                     }
                 }
-                int cyc = step_audited(&n, booted);
-                if (cyc < 0) { failures++; break; }
-                budget -= cyc;
+                uint64_t before = n.cycles;
+                step_audited(&n, booted);
+                budget -= (int64_t)(n.cycles - before);
                 if (!booted && (n.ppu_ctrl & 0x80)) { booted = 1; prev_done = n.ram[0xFE]; }
                 if (booted && n.ram[0xFE] != prev_done) {
                     prev_done = n.ram[0xFE];
@@ -532,7 +588,7 @@ static int run_rom_audit(const char *rom_path, const char *tag) {
                     got++;
                 }
             }
-            free(n.prg);
+            finish_run(&n, &totals);
         }
         if (s1[0] != 0 && s1[0] == s1[1] && s2[0] != 0 && s2[1] != 0 && s2[0] != s2[1]) {
             timing_entropy_ok = 1;
@@ -541,12 +597,19 @@ static int run_rom_audit(const char *rom_path, const char *tag) {
         }
     }
 
-    printf("%s [%s] cold_boots=12/12(%s) soft_reset=%s timing_entropy=%s endless=%d/50(uniq=%d,boss=%d) uninit=%d bad_ppu=%d mid2001=%d oam_decay=%d bank7=%d nmi_vbl=%llu/2273 max_spr=%d/8(ovf=%d) min_sp=$%02X\n",
-           failures == 0 ? "✅" : "❌", tag, all_match ? "bit-exact" : "DRIFT", soft_ok ? "6/6" : "FAIL",
-           timing_entropy_ok ? "PASS" : "FAIL",
-           cur_s, unique_cnt, boss_stages, any_uninit, any_bad_ppu, any_mid2001, any_oam_decay, any_nmi_bank,
-           (unsigned long long)(end_nmi_off > worst_nmi_off ? end_nmi_off : worst_nmi_off),
-           end_max_spr > worst_spr ? end_max_spr : worst_spr, total_ovf_frames, final_min_sp);
+    if (!all_match || !soft_ok || !pickup_ok || totals.uninit || totals.bad_ppu ||
+        totals.mid2001 || totals.oam_decay || totals.bank7 || totals.spurious ||
+        !totals.last_ppu || totals.last_ppu >= 2273 || !totals.rti || totals.rti >= 29780 ||
+        totals.overflow || totals.min_sp < 0xE0) failures++;
+
+    printf("%s [%s] cold_boots=12/12(%s) soft_reset=%s timing_entropy=%s endless=%d/50(uniq=%d,boss=%d) "
+           "slot14=%s uninit=%d bad_ppu=%d mid2001=%d oam_decay=%d bank7=%d spurious=%d "
+           "last_ppu=%llu/2273 rti=%llu/29780 max_spr=%d/8(ovf=%d) min_sp=$%02X\n",
+           failures == 0 ? "PASS" : "FAIL", tag, all_match ? "bit-exact" : "DRIFT", soft_ok ? "6/6" : "FAIL",
+           timing_entropy_ok ? "PASS" : "FAIL", cur_s, unique_cnt, boss_stages, pickup_ok ? "PASS" : "FAIL",
+           totals.uninit, totals.bad_ppu, totals.mid2001, totals.oam_decay, totals.bank7, totals.spurious,
+           (unsigned long long)totals.last_ppu, (unsigned long long)totals.rti,
+           totals.max_spr, totals.overflow, totals.min_sp);
     return failures;
 }
 

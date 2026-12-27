@@ -9,9 +9,9 @@ This document maps every quantitative claim in Endless Super Giovanni to its exa
 | Target | Verification Environment | Status |
 | :--- | :--- | :--- |
 | **Python ML Pipelines, Validator & Contracts** | `tests/test_smoke.py`, `src/benchmark_baselines.py` | Verified locally & in GitHub Actions CI |
-| **101.3 KiB Micro-WASM v2 (`giovanni_decoder.wasm` + `giovanni_weights_q4.bin`)** | V8 WASM SIMD (`Node.js`), scalar C99 reference, PyTorch QAT, Chromium live build | Verified (`89,600 / 89,600` empirical exact tile parity on the 200-chunk verification set; `800 / 800` telemetry parity; `0.062 ms` p50 / `0.074 ms` mean / `0.084 ms` p95 vs. `0.067 / 0.082 / 0.118 ms` prior baseline — `-7.8%` p50, `-10.6%` mean, `-28.9%` p95; `5 / 2,240,000` float-tie diffs vs. PyTorch over 5,000 random draws due to integer-accumulate-then-scale vs. float-MAC rounding order) |
+| **101.33 KiB Micro-WASM v2 (`giovanni_decoder.wasm` + `giovanni_weights_q4.bin`)** | V8 WASM SIMD (`Node.js`), scalar C99 reference, PyTorch QAT, Chromium live build | Verified (`89,600 / 89,600` empirical exact tile parity on the 200-chunk verification set; `800 / 800` telemetry parity; `0.062 ms` p50 / `0.074 ms` mean / `0.084 ms` p95 vs. `0.067 / 0.082 / 0.118 ms` prior baseline — `-7.8%` p50, `-10.6%` mean, `-28.9%` p95; `5 / 2,240,000` float-tie diffs vs. PyTorch over 5,000 random draws due to integer-accumulate-then-scale vs. float-MAC rounding order) |
 | **1985 `40 KiB` NROM-256 & 1986 `128 KiB` UNROM-128 ROMs (Internal Emulator)** | Instruction/cycle-timed Ricoh 2A03 + frame-snapshot 2C02 (`nes/nes6502_emu.c`), `nes/test_nes_hardware_strict.c`, `nes/test_ai_demo_timings.c` | Verified (`100.000%` deterministic bit-for-bit rebuild, `1,792/1,792` raw+repaired bit parity over 8 screens, `12/12` randomized cold boots, `6/6` live soft resets, `timing_entropy=PASS`, `50/50` unique endless stages) |
-| **1985 `40 KiB` NROM-256 & 1986 `128 KiB` UNROM-128 ROMs (Independent Dot-Accurate Emulator)** | Headless **Mesen 2** (`--testRunner nes/verify_mesen.lua`) with randomized power-on RAM | Verified (`PASS` on both ROMs, `10/10` unique stages, `spr_ovf=0`, `224/224` = `100.000%` Stage 1 bit parity vs. Python) |
+| **1985 `40 KiB` NROM-256 & 1986 `128 KiB` UNROM-128 ROMs (Independent Dot-Accurate Emulator)** | Headless **Mesen 2** (`--testRunner nes/verify_mesen.lua`) with randomized power-on RAM | Verified (`PASS` on both ROMs, `10/10` unique stages reached, `spr_ovf=0`, `224/224` = `100.000%` Stage 1 bit parity vs. Python) |
 | **Physical Unmodified NES-001 Console + EverDrive N8** | Real hardware PCB & CRT/capture card | **Open** (not yet filmed on physical console hardware) |
 
 ---
@@ -30,7 +30,7 @@ Every row runs through the exact same current guardrail and strict 2-row-clearan
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | **Row-Wise Noise (`14×32`, 1k)** | `0 B` | `81.8%` | `96.4%` | `98.16%` | `99.5%` *(`0.5%`)* | `0.1%` | `79.3%` | — | — |
 | **`456 KiB` INT8 ONNX (`14×32`, 1k)** | `456 KiB` *(+14.5 MiB ORT)* | `91.4%` | `99.1%` | `99.00%` | `75.9%` *(`24.1%`)* | `70.0%` | `93.5%` | — | — |
-| **`101.3 KiB` QAT-INT4 μWASM (`14×32`, 1k)** | `101.3 KiB` *(zero deps)* | `90.6%` | `99.3%` | `98.91%` | `79.3%` *(`20.7%`)* | `72.4%` | `93.0%` | `100.0%` | — |
+| **`101.33 KiB` QAT-INT4 μWASM (`14×32`, 1k)** | `101.33 KiB` *(zero deps)* | `90.6%` | `99.3%` | `98.91%` | `79.3%` *(`20.7%`)* | `72.4%` | `93.0%` | `100.0%` | — |
 | **Row-Wise Noise (`14×16`, 400)** | `0 B` | `93.8%` | `96.2%` *(`92.8%` / `99.8%`)* | `97.98%` | `99.8%` *(`0.2%`)* | `0.0%` *(`8.0%`)* | `79.4%` | `100.0%` | `0 / 400` |
 | **1985 `40 KiB` NROM-256 (`14×16`, 400)** | `32.0 KiB` *(whole ROM)* | **`93.0%`** | **`97.2%`** *(`95.0%` / **`99.8%`**)* | **`99.25%`** | **`51.2%`** *(**`48.8%`**)* | **`59.2%`** *(**`72.0%`**)* | **`91.5%`** | **`98.5%`** | `8 / 400` *(6 flat, 2 non-trivial)* |
 | **1986 `128 KiB` UNROM-128 (`14×16`, 400)** | `128 KiB` *(whole ROM)* | **`92.2%`** | **`96.0%`** *(`92.8%` / **`100.0%`**)* | **`99.55%`** | **`44.2%`** *(**`55.8%`**)* | **`55.0%`** *(**`82.8%`**)* | **`94.3%`** | **`100.0%`** | **`1 / 400`** *(1 flat, `0` non-trivial)* |
@@ -58,8 +58,8 @@ Both NES models are separate 5-layer convolutional decoders trained from scratch
 | **Compiled Into Unrolled 6502 `ADC`/`SBC` Opcodes** | `D1` + `D2`: **`2,796 / 12,005` (`23.3%` weights)** covering **`78,576 / 102,824` (`76.4%` runtime non-zero ops)** (shiftless quarter-bias `D2` argmax + fast `sh=3/4` shifts) | `FC0_ZD` + `FC1` + `D0` + `D1` + `D2`: **`13,493 / 15,160` (`89.0%` weights)** covering **`128,545 / 130,212` (`98.7%` runtime non-zero ops)** |
 | **Loop-Decoded Multiply-Free Tables** | `FC0`, 4-pair unrolled 2-bit `FC1`, `D0` (`23.6%` runtime ops, `0` multiplies) | `FC0_E` only (`1.3%` runtime ops, `0` multiplies) |
 | **PRG-ROM Footprint** | `32,739 / 32,762 B` (`99.9%`) | `93,744 / 131,072 B` (`71.5%`, incl. `8 KiB` CHR in Bank 6) |
-| **Internal RAM Footprint (Stock `2,048 B`)** | `1,970 / 2,048 B` (`78 B` free; `1,152 B` AI ping-pong + `224 B` `LIVE_MAP`) | `1,970 / 2,048 B` (`78 B` free) |
-| **Pure 6502 Batch Compute (`1.789773 MHz`, 100-Screen Stats)** | **`0.735 s`** mean (`1,314,948` cyc; `min 0.733 s` / `p95 0.736 s` / `max 0.737 s` — **`-11.7%`** vs. prior `0.832 s`) | **`0.568 s`** mean (`1,016,920` cyc; `min 0.567 s` / `p95 0.569 s` / `max 0.569 s` — **`-5.6%`** vs. prior `0.602 s`) |
+| **Internal RAM Footprint (Stock `2,048 B`)** | `1,970 / 2,048 B reserved` (`78 B` free; `1,152 B` AI ping-pong + `224 B` `LIVE_MAP`) | `1,970 / 2,048 B reserved` (`78 B` free) |
+| **Pure 6502 Batch Compute (`1.789773 MHz`, 100-Screen Stats)** | **`0.735 s`** mean (`1,314,948.44` cyc; `min 0.733 s` / `p95 0.736 s` / `max 0.737 s` — **`-11.7%`** vs. prior `0.832 s`) | **`0.568 s`** mean (`1,016,921.29` cyc; `min 0.567 s` / `p95 0.569 s` / `max 0.569 s` — **`-5.6%`** vs. prior `0.602 s`) |
 | **Live 60-FPS Background Forge (Mesen 2 Measured)** | **`0.786 s`** (`1,406,301` cycles — **`-11.4%`** vs. `0.887 s`; **`2.4×` faster than `1.87 s` walk**, **`1.6×` faster than `1.24 s` sprint**) | **`0.603 s`** (`1,078,715` cycles — **`-5.3%`** vs. `0.636 s`; **`3.1×` faster than walk**, **`2.1×` faster than sprint**) |
 
 ---
@@ -73,14 +73,16 @@ Commands:
 /Applications/Mesen.app/Contents/MacOS/Mesen --testRunner nes/verify_mesen.lua nes/super_giovanni_1986_unrom128k.nes
 ```
 
-Measured headless **Mesen 2** results (randomized power-on RAM, dot-accurate 2A03 + 2C02 PPU, `AI AUTO-DEMO` across 10 continuous stages):
+Measured headless **Mesen 2** results (randomized power-on RAM, dot-accurate 2A03 + 2C02 PPU, `AI AUTO-DEMO` through the tenth map upload):
 
-| ROM | Exit Status | Stages Cleared | Unique Stages | Boss Stages | Lives Remaining | Avg Live BG Forge (`cyc / sec`) | Min Stack Ptr | 2C02 Sprite Overflow | Stage 1 Bit Parity vs. Python Exact-Int |
+| ROM | Exit Status | Stages Reached | Unique Maps | Boss Stages | Lives Remaining | Frame-sampled mean (`cyc / sec`) | Frame minimum SP | 2C02 Sprite Overflow | Stage 1 Bit Parity vs. Python Exact-Int |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **`super_giovanni_1985_nrom40k.nes`** | `0` (`PASS`) | `10 / 10` | `10 / 10` | `2` (`STG 03` King, `STG 07` King) | `2 / 3` | `1,406,301` cyc (**`0.786 s`**) | `$F9` *(endFrame; true NMI peak `$EA`)* | `0` | **`224 / 224` (`100.000%`, Stage 1)** |
-| **`super_giovanni_1986_unrom128k.nes`** | `0` (`PASS`) | `10 / 10` | `10 / 10` | `2` (`STG 03` Wyvern, `STG 07` King) | `1 / 3` | `1,078,715` cyc (**`0.603 s`**) | `$FB` *(endFrame; true NMI peak `$ED`)* | `0` | **`224 / 224` (`100.000%`, Stage 1)** |
+| **`super_giovanni_1985_nrom40k.nes`** | `0` (`PASS`) | `10 / 10` | `10 / 10` | `2` (`STG 03` King, `STG 07` King) | `2 / 3` | `1,406,301` cyc (**`0.786 s`**) | `$F9` *(endFrame; instruction minimum `$EA`)* | `0` | **`224 / 224` (`100.000%`, Stage 1)** |
+| **`super_giovanni_1986_unrom128k.nes`** | `0` (`PASS`) | `10 / 10` | `10 / 10` | `2` (`STG 03` Wyvern, `STG 07` King) | `1 / 3` | `1,078,715` cyc (**`0.603 s`**) | `$FB` *(endFrame; instruction minimum `$ED`)* | `0` | **`224 / 224` (`100.000%`, Stage 1)** |
 
-*Note on Mesen `min_sp`:* `verify_mesen.lua` samples `cpu.sp` on `endFrame` (scanline 240, outside NMI), whereas instruction-level `test_nes_hardware_strict.c` records true peak depth inside `NMI_GAME_TICK` (`$EA` NROM / `$ED` UNROM, both `>= $E0`).
+Mesen counts map uploads at `endFrame`. The tenth upload marks entry into Stage 10. The script checks the reset vector to select the ROM reference. It compares all 224 Stage 1 tiles at `$0100–$01DF` with the repaired Python output for each ROM. It stops on a mismatch. Mesen samples the forge flag and SP once per frame. The cycle counter measures the interval between samples. Each endpoint can fall up to one frame after the flag changes.
+
+The C audit tracks stack pushes at instruction level. Both ROMs reserve 32 B at `$01E0–$01FF`. The reset routine sets SP to `$FF`. NROM reached `$EA` (21 B). UNROM reached `$ED` (18 B). The 1,938 B of allocated data plus these depths give 1,959 B and 1,956 B. Each ROM reserves 1,970 B and leaves 78 B free.
 
 ---
 
@@ -92,14 +94,19 @@ Measured headless **Mesen 2** results (randomized power-on RAM, dot-accurate 2A0
 clang -O2 -I. -Wall -Wextra -Werror nes/test_nes_hardware_strict.c -o /tmp/test_nes_strict && /tmp/test_nes_strict
 ```
 
-Observed output:
-- **`NROM-256`:** `cold_boots=12/12(bit-exact) soft_reset=6/6 timing_entropy=PASS endless=50/50(uniq=50,boss=11) uninit=0 bad_ppu=0 mid2001=0 oam_decay=0 bank7=0 nmi_vbl=1227/2273 max_spr=6/8(ovf=0) min_sp=$EA`
-- **`UNROM-128`:** `cold_boots=12/12(bit-exact) soft_reset=6/6 timing_entropy=PASS endless=50/50(uniq=50,boss=13) uninit=0 bad_ppu=0 mid2001=0 oam_decay=0 bank7=0 nmi_vbl=1201/2273 max_spr=6/8(ovf=0) min_sp=$ED`
+The audit combines cold boots, soft resets, the 50-stage run and both start times. It checks slot 14 after DMA for both pickups and the hidden state on each popup path. It counts cycles from the scheduled start of VBlank. The last PPU write, including `$2001` and OAM DMA, must finish before cycle 2,273. The CPU can continue game logic during rendering. It must finish `RTI` before the next frame (29,780 cycles at minimum).
+
+| ROM | Last PPU write | Full RTI | Max sprites per line | Minimum SP | Unique maps | Boss maps |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| NROM-256 | 1,230 | 4,111 | 6 | `$EA` | 50/50 | 11 |
+| UNROM-128 | 1,203 | 4,200 | 6 | `$ED` | 50/50 | 13 |
+
+Both ROMs passed 12 cold boots, six soft resets, the timing check and all nine pickup cases. All violation counters read zero.
 
 ### B) 40-Timing × 25-Stage AI Auto-Demo Stress Test (`nes/test_ai_demo_timings.c`)
 
 ```bash
-clang -O3 -I. -Wall -Wextra -Werror nes/test_ai_demo_timings.c -o /tmp/test_ai_demo && /tmp/test_ai_demo nes/super_giovanni_1985_nrom40k.nes nes/super_giovanni_1986_unrom128k.nes
+clang -O3 -I. -Wall -Wextra -Werror nes/test_ai_demo_timings.c -o /tmp/test_ai_demo && /tmp/test_ai_demo 40 25 nes/super_giovanni_1985_nrom40k.nes nes/super_giovanni_1986_unrom128k.nes
 ```
 
 Boots each ROM across `40` distinct `START`-press frames (`65..260`, step `5`) to test `40` distinct LFSR branches up to `25` continuous stages each (accurately classifying pit respawns separately from enemy and boss hits):

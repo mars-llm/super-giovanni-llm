@@ -3077,7 +3077,7 @@ def _emit_common_engine(
     # --- Slots 12..13 ($0230..$0237): Spinning Coin Popup (SP Pal 3) ---
     asm.label("oam_pop")
     asm.op("LDA", "abs", POP_TMR); asm.op("BNE", "rel", "oam_pop_vis")
-    asm.op("LDA", "imm", 0xFF); asm.op("STA", "abs", 0x0230); asm.op("STA", "abs", 0x0234); asm.op("JMP", "abs", "oam_boss")
+    asm.op("LDA", "imm", 0xFF); asm.op("STA", "abs", 0x0230); asm.op("STA", "abs", 0x0234); asm.op("JMP", "abs", "oam_item")
     asm.label("oam_pop_vis")
     asm.op("DEC", "abs", POP_TMR)
     asm.op("LDA", "abs", POP_Y); asm.op("CMP", "imm", 8); asm.op("BCC", "rel", "oam_pop_yok")
@@ -3089,7 +3089,7 @@ def _emit_common_engine(
     asm.op("LDA", "imm", 3); asm.op("STA", "abs", 0x0232); asm.op("STA", "abs", 0x0236)
     asm.op("LDA", "abs", POP_TMR); asm.op("AND", "imm", 4); asm.op("BEQ", "rel", "oam_pop_w")
     asm.op("LDA", "imm", 42); asm.op("STA", "abs", 0x0231)
-    asm.op("LDA", "imm", 43); asm.op("STA", "abs", 0x0235); asm.op("JMP", "abs", "oam_boss")
+    asm.op("LDA", "imm", 43); asm.op("STA", "abs", 0x0235); asm.op("JMP", "abs", "oam_item")
     asm.label("oam_pop_w")
     asm.op("LDA", "imm", 40); asm.op("STA", "abs", 0x0231)
     asm.op("LDA", "imm", 41); asm.op("STA", "abs", 0x0235)

@@ -15,6 +15,15 @@ local function out(msg)
   emu.log(msg)
 end
 
+-- The Python reference uses seed $1985 and difficulty 3. Each row has 16 tiles.
+local empty = string.rep("0", 16)
+local ground = string.rep("1", 32)
+local expected = {
+  [0x8000] = empty:rep(8) .. "0000000000000332" .. empty:rep(3) .. ground,
+  [0xC000] = empty:rep(5) .. "0002200000000000" .. empty:rep(2)
+      .. "3023300000303333" .. "0000000009300300" .. empty:rep(2) .. ground,
+}
+
 local booted = false
 local frame = 0
 local pressed_sel = false
@@ -98,7 +107,12 @@ emu.addEventCallback(function()
   if done_cnt ~= prev_done then
     prev_done = done_cnt
     local stg = emu.read(0x0789, RAM)
-    if stg == 0 then return end
+    if stg ~= #stage_hashes + 1 then
+      finished = true
+      out("MESEN_SUMMARY status=FAIL unexpected stage " .. stg)
+      emu.stop(1)
+      return
+    end
     local boss_type = emu.read(0x07A5, RAM)
     local fx_type = emu.read(0x07A1, RAM)
     local lives = emu.read(0x009C, RAM)
@@ -115,16 +129,25 @@ emu.addEventCallback(function()
     if #stage_hashes == 1 then
       local hex = {}
       for i = 0, 223 do hex[i + 1] = string.format("%X", emu.read(0x0100 + i, RAM)) end
-      out("MESEN_STG1_TILES " .. table.concat(hex))
+      local tiles = table.concat(hex)
+      local reset = emu.read(0xFFFC, emu.memType.nesMemory) + 256 * emu.read(0xFFFD, emu.memType.nesMemory)
+      if tiles ~= expected[reset] then
+        finished = true
+        out("MESEN_SUMMARY status=FAIL Stage 1 tile mismatch: " .. tiles)
+        emu.stop(1)
+        return
+      end
+      out("MESEN_STG1_TILES " .. tiles)
+      out("MESEN_STAGE1_PARITY 224/224")
     end
     if #stage_hashes >= target_stages then
       local sum_c = 0
       for _, v in ipairs(forge_cycles) do sum_c = sum_c + v end
       local avg_c = (#forge_cycles > 0) and math.floor(sum_c / #forge_cycles) or 0
       local avg_s = avg_c / 1789773.0
-      local ok = (unique_count == target_stages and min_sp >= 0xE0 and sprite_ovf == 0)
+      local ok = (unique_count == target_stages and #forge_cycles > 0 and min_sp >= 0xE0 and sprite_ovf == 0)
       out(string.format(
-        "MESEN_SUMMARY status=%s stages=%d/%d unique=%d/%d boss=%d avg_bg_cyc=%d avg_bg_sec=%.3f min_sp=$%02X spr_ovf=%d frames=%d",
+        "MESEN_SUMMARY status=%s reached=%d/%d unique=%d/%d boss=%d frame_avg_bg_cyc=%d avg_bg_sec=%.3f frame_min_sp=$%02X spr_ovf=%d frames=%d",
         ok and "PASS" or "FAIL", #stage_hashes, target_stages, unique_count, target_stages, boss_stages, avg_c, avg_s, min_sp, sprite_ovf, frame
       ))
       finished = true
@@ -134,7 +157,7 @@ emu.addEventCallback(function()
 
   if frame >= max_frames then
     out(string.format(
-      "MESEN_SUMMARY status=TIMEOUT stages=%d/%d unique=%d min_sp=$%02X spr_ovf=%d",
+      "MESEN_SUMMARY status=TIMEOUT reached=%d/%d unique=%d frame_min_sp=$%02X spr_ovf=%d",
       #stage_hashes, target_stages, unique_count, min_sp, sprite_ovf
     ))
     finished = true

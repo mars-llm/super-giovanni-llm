@@ -13,11 +13,12 @@ All ONNX variants were trained on the 100% original `data/giovanni_pro/` dataset
 | **c32_b96_int8** *(Low-Rank FC)* | `804.3 KiB` (`0.79 MiB`) | `99.82%` *(vs. FP32)* | `0.07 ms` | `0.07 ms` | `0.07 ms` | `0.09 ms` |
 | **c24_b64_int8** *(BN-Folded ONNX Ref)* | **`456.0 KiB` (`0.45 MiB`)** | **`99.73%`** *(vs. FP32)* | **`0.05 ms`** *(CPU ORT)* | **`0.06 ms`** | **`0.06 ms`** | **`0.08 ms`** |
 | **c16_b48_int8** *(Ultra-Tiny ONNX)* | **`221.9 KiB` (`0.22 MiB`)** | `99.71%` *(vs. FP32)* | **`0.04 ms`** *(CPU ORT)* | **`0.04 ms`** | **`0.04 ms`** | **`0.06 ms`** |
-| **c24_b64 QAT-INT4 μWASM v2** *(LIVE 🏆)* | **`98.40 KiB`** *(`91.53` weights + `6.87` WASM)* | **`100.00%`** *(`89,600/89,600` tiles & `800/800` telemetry vs. PyTorch QAT & scalar C99)* | **`0.068 ms`** *(V8 WASM)* | **`0.097 ms`** | **`0.204 ms`** | — |
+| **c24_b64 QAT-INT4 μWASM v2** *(historical build)* | **`98.40 KiB`** *(`91.53` weights + `6.87` WASM)* | **`100.00%`** *(`89,600/89,600` tiles & `800/800` telemetry vs. PyTorch QAT & scalar C99)* | **`0.068 ms`** *(V8 WASM)* | **`0.097 ms`** | **`0.204 ms`** | — |
+| **c24_b64 QAT-INT4 μWASM v2** *(shipped)* | **`101.33 KiB`** (`10,031 B` code + `93,728 B` weights) | `89,600/89,600` tiles and `800/800` telemetry values | **`0.062 ms`** | `0.084 ms` | — | — |
 
 ## 2. 1,000-Chunk & 2,000-Chunk Endless Marathons (`14 × 32,000` / `64,000` Tiles) & Difficulty Control
 
-> **Validator note:** Rows 1–7 below record the historical sweep produced by `src/benchmark_m4_pro.py` and `src/benchmark_cartridge_scale.py` under the earlier validator. Row 8 records the shipped `Micro-WASM v2` under the current stricter 2-row-clearance + virtual-exit BFS validator. For a strictly **like-for-like same-validator** comparison (including raw pre-repair metrics and a row-wise random noise baseline), run `./venv/bin/python src/benchmark_baselines.py` (summary in Section 2B below).
+> **Validator note:** Rows 1–7 below record the historical sweep produced by `src/benchmark_m4_pro.py` and `src/benchmark_cartridge_scale.py` under the earlier validator. Row 8 records the earlier 98.4 KiB `Micro-WASM v2` under the current stricter 2-row-clearance + virtual-exit BFS validator. For a strictly **like-for-like same-validator** comparison (including raw pre-repair metrics and a row-wise random noise baseline), run `./venv/bin/python src/benchmark_baselines.py` (summary in Section 2B below).
 
 | Variant | First-Try Playable | Retried / Attempts *(in 1,000)* | Fallbacks | Broken Pipes | Unique Chunks | Difficulty `0.1 → 0.5 → 0.9` |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -28,7 +29,7 @@ All ONNX variants were trained on the 100% original `data/giovanni_pro/` dataset
 | **c32_b96_int8** *(early validator)* | **`91.0%`** | `65` tries | `25` | **`0`** | **`97.0%`** | `0.09 → 0.31 → 0.48` |
 | **c24_b64_int8** *(early validator)* | **`89.9%`** | **`40` (`40` tries)** | `61` | **`0`** | **`93.7%`** | **`0.10 → 0.29 → 0.45`** |
 | **c16_b48_int8** *(early validator)* | **`87.7%`** | `92` tries | `31` | **`0`** | **`95.1%`** | `0.10 → 0.23 → 0.46` |
-| **c24_b64 QAT-INT4 μWASM v2** *(current validator)* | **`99.8%`** *(`998/1,000`; `1,995/2,000` = `99.75%`)* | **`2`** *(`2` extra tries; `5` in 2k)* | **`0`** *(`0` in 2k)* | **`0`** *(`0` floating)* | **`100.0%`** *(`2,000/2,000`)* | **`0.09 → 0.29 → 0.45`** |
+| **c24_b64 QAT-INT4 μWASM v2** *(historical 98.4 KiB build, current validator)* | **`99.8%`** *(`998/1,000`; `1,995/2,000` = `99.75%`)* | **`2`** *(`2` extra tries; `5` in 2k)* | **`0`** *(`0` in 2k)* | **`0`** *(`0` floating)* | **`100.0%`** *(`2,000/2,000`)* | **`0.09 → 0.29 → 0.45`** |
 
 ### 2B. Controlled Same-Validator Comparison (`src/benchmark_baselines.py`)
 
@@ -38,16 +39,16 @@ Evaluated under the exact same current guardrail code, reporting both raw (zero-
 | :--- | :---: | :---: | :---: | :---: | :---: |
 | **Row-Wise Noise (`14×32`, 1k)** | `4.1%` | `99.6%` | `91.84%` *(100.0%)* | `0.0%` | `70.0%` |
 | **`456 KiB` INT8 ONNX (`14×32`, 1k)** | `91.6%` | `99.4%` | `99.00%` *(75.9%)* | `70.0%` | `90.7%` |
-| **`98.4 KiB` QAT-INT4 μWASM (`14×32`, 1k)** | `90.8%` | `99.6%` | `98.91%` *(79.3%)* | `72.4%` | `90.0%` |
+| **Historical `98.4 KiB` QAT-INT4 μWASM (`14×32`, 1k)** | `90.8%` | `99.6%` | `98.91%` *(79.3%)* | `72.4%` | `90.0%` |
 
 ## 3. Live Browser Telemetry (Historical ONNX-WASM vs. Shipped Micro-WASM v2)
 
-### A) Shipped Live Browser Engine (Micro-WASM v2 — `98.40 KiB`, 0 npm Runtime Deps)
-Measured in Chromium (`1440×900`, production build `web/dist/` = **`382.3 KiB`** total, **`297.1 KiB`** initial / `131.6 KiB` gzip):
-- **Backend:** `micro-wasm` (`7,033 B` = `6.87 KiB` explicit SIMD128 kernel + `93,728 B` = `91.53 KiB` QAT-INT4 `GIO4` weights inside `128 KiB` WASM linear RAM)
-- **Browser Boot:** **`6 ms`** warm cache (`0` console errors, `100%` HTTP 200)
-- **V8 WASM SIMD Inference (1,000-chunk marathon):** **`0.068 ms` p50** (`~14,600 chunks/sec`, `0.097 ms` p95, `0.018 ms` validation p50; `0.10–0.20 ms` incl. Web Worker messaging in live Chromium HUD)
-- **Render & Frame Pacing:** **`0.3 ms`** pre-baked `WeakMap` chunk canvas, locked 60-Hz physics + 120Hz+ interpolation, neural-driven Super-Enemies & 2C02 weather FX.
+### A) Shipped Live Browser Engine (Micro-WASM v2 — `101.33 KiB`, 0 npm Runtime Deps)
+Chromium measured the earlier build (`1440×900`, production build `web/dist/` = **`382.3 KiB`** total, **`297.1 KiB`** initial / `131.6 KiB` gzip):
+- **Backend:** `micro-wasm` (`10,031 B` = `9.80 KiB` explicit SIMD128 kernel + `93,728 B` = `91.53 KiB` QAT-INT4 `GIO4` weights inside `128 KiB` WASM linear RAM)
+- **Earlier browser boot:** **`6 ms`** warm cache (`0` console errors, `100%` HTTP 200)
+- **V8 SIMD inference (shipped build)** took `0.062 ms` at p50, `0.074 ms` on average and `0.084 ms` at p95.
+- **Earlier render and frame pacing:** **`0.3 ms`** pre-baked `WeakMap` chunk canvas, locked 60-Hz physics + 120Hz+ interpolation, neural-driven Super-Enemies & 2C02 weather FX.
 
 ### B) Historical Baseline (Early M5/M6 ONNX Runtime Web Build — `c32_int8`, `1.02 MiB` + `14.5 MiB` ORT)
 Measured on `http://localhost:5173/` across 8 generated chunks (181 m, Overworld → Underground → Night):
